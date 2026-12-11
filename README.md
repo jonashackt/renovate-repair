@@ -33,7 +33,9 @@ The setup only works safely if the repo meets this condition. Fix it first, then
 What a repo needs (details are worked out in the plan):
 
 1. **A CI workflow that only builds and tests**: no deployment and no secrets, so a red run always means "the code is broken". The agent is woken by this workflow's name.
-2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again. Creating the App is a one-time job, see [docs/github-app.md](docs/github-app.md) (permissions, private key handling, installation). For every further repo, add the repo to the App's installation (Settings > Applications > Installed GitHub Apps > Configure > Repository access), the repo's own settings can't do this.
+2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again.
+* Creating the App is a one-time job, see [docs/github-app.md](docs/github-app.md) (permissions, private key handling, installation).
+* For every repository you want the renovate-repair workflow to run on, add the repo to the GitHub App's installation `(Settings > Applications > Installed GitHub Apps > Configure > Repository access)`, the repo's own settings can't do this.
 3. **Two secrets in each repo.** There is no organization on a personal account, so there are no account-wide secrets:
    ```bash
    gh secret set GHAPP_PRIVATE_KEY -R <owner>/<repo> < ~/.config/renovate-repair/private-key.pem
