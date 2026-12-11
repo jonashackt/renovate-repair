@@ -18,6 +18,6 @@ Language, commit and push habits are in the owner's global `~/.claude/CLAUDE.md`
 
 - `workflow_run` only fires in the repo that owns the triggering workflow, so every consumer needs its own small workflow file.
 - `skills:` cannot be imported from a shared file, the consumer lists it itself (remote form `owner/repo/path@ref`).
-- Pushes with `GITHUB_TOKEN` start no workflow runs. The GitHub App token (`renovate-repair`, client id is public: `Iv23li50gy9aPrpDllkM`, secret `APP_PRIVATE_KEY` per repo) does. The App needs `Contents`, `Pull requests`, `Issues` (write) and `Actions`, `Checks` (read).
+- Pushes with `GITHUB_TOKEN` start no workflow runs. The GitHub App token (`renovate-repair`, client id is public: `Iv23li50gy9aPrpDllkM`, secret `GHAPP_PRIVATE_KEY` per repo) does. The App needs `Contents`, `Pull requests`, `Issues` (write) and `Actions`, `Checks` (read).
 - A skipped reviewer run (green build) still takes the concurrency group and cancels the running agent run. Keep the triggering run's `conclusion` in the concurrency key.
-- Personal accounts have no account-wide Actions secrets, so `ANTHROPIC_API_KEY` and `APP_PRIVATE_KEY` are set per repo.
+- Personal accounts have no account-wide Actions secrets, so `ANTHROPIC_API_KEY` and `GHAPP_PRIVATE_KEY` are set per repo.
