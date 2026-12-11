@@ -33,14 +33,21 @@ The setup only works safely if the repo meets this condition. Fix it first, then
 What a repo needs (details are worked out in the plan):
 
 1. **A CI workflow that only builds and tests**: no deployment and no secrets, so a red run always means "the code is broken". The agent is woken by this workflow's name.
-2. **The `renovate-repair` GitHub App** installed on the repo, and its private key as the secret `APP_PRIVATE_KEY`. Setup is described in the [tutorial README](https://github.com/jonashackt/github-agentic-workflows#the-renovate-repair-github-app).
-3. **`ANTHROPIC_API_KEY`** as a secret. In my setup this is a Requesty key (EU router), also explained in the tutorial.
-4. **Renovate config**: ignore the bot as author, otherwise Renovate marks the PR as edited and doesn't merge it.
-   ```json
-   "gitIgnoredAuthors": ["<app-id>+renovate-repair[bot]@users.noreply.github.com"],
-   "rebaseWhen": "conflicted"
+2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again. Creating the App is a one-time job described in the [tutorial README](https://github.com/jonashackt/github-agentic-workflows#the-renovate-repair-github-app). For every further repo, add the repo to the App's installation (Settings > Applications > Installed GitHub Apps > Configure > Repository access), the repo's own settings can't do this. The App needs the repository permissions `Actions: read` and `Checks: read` besides the ones for pushing and commenting, otherwise the `conclusion` job fails.
+3. **Two secrets in each repo.** There is no organization on a personal account, so there are no account-wide secrets:
+   ```bash
+   gh secret set APP_PRIVATE_KEY -R <owner>/<repo> < renovate-repair.private-key.pem
+   gh secret set ANTHROPIC_API_KEY -R <owner>/<repo>
    ```
-   Read `<app-id>` off any commit of the bot. `rebaseWhen` keeps Renovate from rebasing away the agent's fix.
+   `APP_PRIVATE_KEY` is the App's private key (the `.pem` file). GitHub shows it only once when you generate it, so keep it safe or generate a new one. `ANTHROPIC_API_KEY` is a Requesty key (EU router) in my setup, see the tutorial for why it is not a plain Anthropic key.
+4. **Renovate config, and above all `gitIgnoredAuthors`.** This is the setting people forget: without it the whole loop stalls. Renovate treats every commit by someone else on its branch as a manual edit, marks the PR as edited and stops touching and merging it. The agent's fix commit is exactly that, so the bot's address has to be ignored:
+   ```json
+   {
+     "gitIgnoredAuthors": ["367013718+renovate-repair[bot]@users.noreply.github.com"],
+     "rebaseWhen": "conflicted"
+   }
+   ```
+   The number in front of the `+` is the **user ID of the bot account**, not the App ID. For the `renovate-repair` App it is `367013718` (check with `gh api 'users/renovate-repair[bot]' --jq .id`), so this line is the same in every repo that uses my App. If you create your own App, use its bot's ID. `rebaseWhen: "conflicted"` keeps Renovate from rebasing the branch and with that throwing away the agent's fix.
 5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
    ```yaml
    ---
