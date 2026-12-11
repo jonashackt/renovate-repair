@@ -33,7 +33,7 @@ The setup only works safely if the repo meets this condition. Fix it first, then
 What a repo needs (details are worked out in the plan):
 
 1. **A CI workflow that only builds and tests**: no deployment and no secrets, so a red run always means "the code is broken". The agent is woken by this workflow's name.
-2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again. Creating the App is a one-time job described in the [tutorial README](https://github.com/jonashackt/github-agentic-workflows#the-renovate-repair-github-app). For every further repo, add the repo to the App's installation (Settings > Applications > Installed GitHub Apps > Configure > Repository access), the repo's own settings can't do this. The App needs the repository permissions `Actions: read` and `Checks: read` besides the ones for pushing and commenting, otherwise the `conclusion` job fails.
+2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again. Creating the App is a one-time job, see [docs/github-app.md](docs/github-app.md) (permissions, private key handling, installation). For every further repo, add the repo to the App's installation (Settings > Applications > Installed GitHub Apps > Configure > Repository access), the repo's own settings can't do this.
 3. **Two secrets in each repo.** There is no organization on a personal account, so there are no account-wide secrets:
    ```bash
    gh secret set GHAPP_PRIVATE_KEY -R <owner>/<repo> < renovate-repair.private-key.pem
@@ -119,6 +119,7 @@ Renovate's `automergeType` matters here. With `"branch"` Renovate pushes straigh
 |---|---|
 | `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt. The consumer adds its build's `network.allowed` and `tools.bash` entries itself, gh-aw merges them with the fixed ones |
 | `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven (untested) |
+| `docs/github-app.md` | how to register the `renovate-repair` GitHub App, handle its private key and use it for many repos |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
 
 ## Tests
