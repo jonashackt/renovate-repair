@@ -39,12 +39,12 @@ check() {
   grep -q -- "$1" "$lock" || { echo "missing in lock file: $1  ($2)" >&2; exit 1; }
 }
 
-check 'Bash(npm:\*)'                'bash_tools parameter'
-check 'Bash(node:\*)'               'bash_tools parameter'
-check 'Bash(git log:\*)'            'tools.bash in shared/renovate-repair-base.md'
-check 'Bash(git diff:\*)'           'tools.bash in shared/renovate-repair-base.md'
-check 'registry.npmjs.org'          'network_ecosystems parameter (node)'
-check 'router.eu.requesty.ai'       'network in shared/renovate-repair-base.md'
+check 'Bash(npm:\*)'                'tools.bash of the thin workflow, merged with the shared file'
+check 'Bash(node:\*)'               'tools.bash of the thin workflow, merged with the shared file'
+check 'Bash(git log:\*)'            'tools.bash in shared/renovate-repair.md'
+check 'Bash(git diff:\*)'           'tools.bash in shared/renovate-repair.md'
+check 'registry.npmjs.org'          'network.allowed of the thin workflow (node), merged with the shared file'
+check 'router.eu.requesty.ai'       'network.allowed in shared/renovate-repair.md'
 check 'required_author\\":\\"app/renovate' \
                                     'push-to-pull-request-branch in safe-outputs'
 check 'protected_files_path_exclude\\":\[\\"package.json\\",\\"package-lock.json\\"\]' \

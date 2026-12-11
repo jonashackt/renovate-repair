@@ -1,8 +1,5 @@
 ---
 # Shared part of the Renovate-repair agent. No "on:", "permissions:", "engine:" or "skills:" here: the consuming repo keeps those in its thin workflow (see README), gh-aw cannot import them.
-imports:
-  - renovate-repair-base.md
-
 import-schema:
   stack:
     type: string
@@ -16,18 +13,6 @@ import-schema:
     type: string
     required: true
     description: "One short phrase describing the project, e.g. 'a Nuxt 3 application'"
-  bash_tools:
-    type: array
-    items:
-      type: string
-    required: true
-    description: "Bash allowlist entries needed to run build_cmd, e.g. npm:*, node:*"
-  network_ecosystems:
-    type: array
-    items:
-      type: string
-    required: true
-    description: "gh-aw network ecosystems needed by the build, e.g. node, java"
   protected_excludes:
     type: array
     items:
@@ -40,9 +25,11 @@ checkout:
   ref: ${{ github.event.workflow_run.head_branch }}
   fetch-depth: 0
 
+# The consumer adds the ecosystem its build needs (e.g. node) in its own network.allowed, gh-aw unions the lists.
 network:
   allowed:
-    ${{ github.aw.import-inputs.network_ecosystems }}
+    - defaults
+    - router.eu.requesty.ai
 
 tools:
   github:
@@ -54,7 +41,9 @@ tools:
       - "renovate[bot]"
   bash:
     # With a restricted allowlist every part of a compound command (;, &&, pipes, subshells) is checked on its own, and one disallowed part denies the whole command. git log and git diff are read-only and not enabled by push-to-pull-request-branch.
-    ${{ github.aw.import-inputs.bash_tools }}
+    - "git log:*"
+    - "git diff:*"
+    # The consumer adds the commands its build needs (e.g. npm:*) in its own tools.bash, gh-aw concatenates the lists.
 
 safe-outputs:
   # Service identity "renovate-repair" (GitHub App). Pushes with the default GITHUB_TOKEN start no workflow runs, a push with the App token does, so the fix commit itself starts CI. The client-id is public, only the private key is a secret. No "repositories" field: the minted token is limited to the repo the workflow runs in.

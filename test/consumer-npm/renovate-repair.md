@@ -22,6 +22,13 @@ engine:
   model-catalog: false
   env:
     ANTHROPIC_BASE_URL: https://router.eu.requesty.ai
+network:
+  allowed:
+    - node
+tools:
+  bash:
+    - "npm:*"
+    - "node:*"
 skills:
   - skills/dependency-upgrade-repair
 imports:
@@ -30,8 +37,6 @@ imports:
       stack: npm
       build_cmd: npm install && npm run test && npm run build
       app_description: a Nuxt 3 application
-      bash_tools: ["npm:*", "node:*"]
-      network_ecosystems: ["node"]
       protected_excludes: ["/package.json", "/package-lock.json"]
 ---
 

@@ -37,7 +37,7 @@ What a repo needs (details are worked out in the plan):
    "rebaseWhen": "conflicted"
    ```
    Read `<app-id>` off any commit of the bot. `rebaseWhen` keeps Renovate from rebasing away the agent's fix.
-5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
+5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
    ```yaml
    ---
    name: renovate-repair
@@ -63,6 +63,13 @@ What a repo needs (details are worked out in the plan):
      model-catalog: false
      env:
        ANTHROPIC_BASE_URL: https://router.eu.requesty.ai
+   network:
+     allowed:
+       - node
+   tools:
+     bash:
+       - "npm:*"
+       - "node:*"
    skills:
      - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1
    imports:
@@ -71,8 +78,6 @@ What a repo needs (details are worked out in the plan):
          stack: npm
          build_cmd: npm install && npm run test && npm run build
          app_description: a Nuxt 3 application
-         bash_tools: ["npm:*", "node:*"]
-         network_ecosystems: ["node"]
          protected_excludes: ["/package.json", "/package-lock.json"]
    ---
 
@@ -87,14 +92,13 @@ What a repo needs (details are worked out in the plan):
 
 | Path | Purpose |
 |---|---|
-| `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt |
-| `shared/renovate-repair-base.md` | fixed network and bash entries, imported by the file above (an array parameter can only be used as a whole list, so these can't be merged with the per-repo ones) |
+| `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt. The consumer adds its build's `network.allowed` and `tools.bash` entries itself, gh-aw merges them with the fixed ones |
 | `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven (untested) |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
 
 ## Tests
 
-`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports: whether `@v1` resolves remotely is checked in a real consumer after tagging.
+`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports. Whether `@v1` resolves remotely is only checked in a real consumer.
 
 ## Why a separate repo and not a copy per repo
 
