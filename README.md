@@ -2,7 +2,7 @@
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 
-> **Status: planning.** The shared workflow file and the skill are not published yet, see [docs/rollout-plan.md](docs/rollout-plan.md) for the plan and progress. The snippet below is a sketch of the intended usage and will change when `v1` is tagged.
+> **Status: not tagged yet.** The shared file and the skill exist and compile locally in a throwaway consumer. Remote resolution (`@v1`) is untested until the tag is pushed, see [docs/rollout-plan.md](docs/rollout-plan.md).
 
 Built on [GitHub Agentic Workflows](https://github.github.com/gh-aw/) (gh-aw). The setup was developed and explained in one repository in [github-agentic-workflows](https://github.com/jonashackt/github-agentic-workflows), which stays the "how it works in a single repo" tutorial. This repo is for using the same thing across many repositories and other languages.
 
@@ -37,8 +37,11 @@ What a repo needs (details are worked out in the plan):
    "rebaseWhen": "conflicted"
    ```
    Read `<app-id>` off any commit of the bot. `rebaseWhen` keeps Renovate from rebasing away the agent's fix.
-5. **A thin workflow** in the repo (sketch, not tested yet). `on:` and `permissions:` can't be imported, so they stay here:
+5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
    ```yaml
+   ---
+   name: renovate-repair
+   description: Repair red Renovate pull requests
    on:
      bots: ["renovate[bot]"]
      workflow_run:
@@ -46,11 +49,20 @@ What a repo needs (details are worked out in the plan):
        types: [completed]
        branches: ["renovate/**"]
    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+   concurrency:
+     group: "gh-aw-${{ github.workflow }}-${{ github.event.workflow_run.head_branch || github.run_id }}-${{ github.event.workflow_run.conclusion }}"
+     cancel-in-progress: true
    permissions:
      contents: read
      issues: read
      pull-requests: read
      actions: read
+   timeout-minutes: 15
+   engine:
+     id: claude
+     model-catalog: false
+     env:
+       ANTHROPIC_BASE_URL: https://router.eu.requesty.ai
    skills:
      - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1
    imports:
@@ -58,17 +70,31 @@ What a repo needs (details are worked out in the plan):
        with:
          stack: npm
          build_cmd: npm install && npm run test && npm run build
+         app_description: a Nuxt 3 application
+         bash_tools: ["npm:*", "node:*"]
+         network_ecosystems: ["node"]
+         protected_excludes: ["/package.json", "/package-lock.json"]
+   ---
+
+   # Renovate repair
+
+   Repair the failing Renovate pull request as described in the imported instructions.
    ```
-   Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets.
+   The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets.
 6. **Branch protection** requiring the CI check. If Renovate uses `automergeType: "branch"` (direct push), a rule that requires pull requests blocks it, switch it to `"pr"` then.
 
 ## What's in this repo
 
 | Path | Purpose |
 |---|---|
-| `shared/renovate-repair.md` | the shared, parameterised workflow part: engine, tools, safe outputs, prompt (planned) |
-| `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for Maven, npm and GitHub Actions (planned) |
+| `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt |
+| `shared/renovate-repair-base.md` | fixed network and bash entries, imported by the file above (an array parameter can only be used as a whole list, so these can't be merged with the per-repo ones) |
+| `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven (untested) |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
+
+## Tests
+
+`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports: whether `@v1` resolves remotely is checked in a real consumer after tagging.
 
 ## Why a separate repo and not a copy per repo
 
