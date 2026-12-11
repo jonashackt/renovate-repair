@@ -114,6 +114,7 @@ Dann:
 - **Schleife:** #75 war `CONFLICTING`, Renovate rebasete den Branch und der Fix-Commit war weg. `ci` wurde wieder rot und ein zweiter Agent-Lauf startete (von Hand abgebrochen). Ursache: Der Zähler zählte Commits. Behoben durch den Zähler über Kommentare, im Repo noch nicht mit einem echten Rebase getestet. Der Lauf kostet ohne Begrenzung nur die tägliche AIC-Schranke (5000) als Bremse.
 - **Deploy-Workflows nur auf `main`:** Renovate mergte danach Pulumi-Updates (#84) allein auf grünes `ci`. Gegenmaßnahme im Nuxt-Repo: `tsc --noEmit -p deployment` in `ci` (fängt Typbrüche, keine AWS-Laufzeitfehler) und `packageRules` mit `automerge: false` für `deployment/**`.
 - **Unabhängig vom Agenten:** Der Pulumi-Deploy auf `main` ist rot (`PutBucketAcl ... MissingSecurityHeader` bei `aws.s3.BucketAclV2`, vermutlich AWS-seitig, nicht verifiziert). Außerdem meldet Renovate bei #74 und #75 `Artifact update failure` (`EALLOWREMOTE` beim Lockfile-Update).
+- **Zweiter Lauf auf #75 nach dem Rebase (mit Kommentar-Zähler):** Der Agent las die Kommentare, reproduzierte den Build und patchte `node_modules/vitest`, um einen Fehler auszugeben. Nach rund 10 Minuten endete er ohne Push, Kommentar und `noop` (`success`, keine Spur im PR). Der Zähler war damit nur teilweise geprüft (keine Schleife, aber auch keine sichtbare Entscheidung). Gegenmaßnahme: Prompt verlangt immer genau ein Ergebnis, ein Zeitlimit von etwa 8 Minuten bis zur Eskalation und verbietet Änderungen unter `node_modules/`.
 - **Remote-Auflösung:** `@v1` für Import und Skill lösen sich im Konsumenten auf (Kompilieren ok, Laufzeit ok).
 - `rebaseWhen: "conflicted"` verhindert nur Rebases wegen "behind", nicht bei echten Konflikten.
 
@@ -165,3 +166,4 @@ Harmlose Meldungen, die keine Fehler sind:
 - Das Tutorial-Repo hat einen Concurrency-Schlüssel und ein `if:` für den Maven-Fall. Beides in den dünnen Workflow des Konsumenten übernehmen, nicht neu erfinden.
 - [ ] Greift der Versuchszähler über Kommentare bei einem echten Rebase (z. B. #75)? Erwartet: höchstens 2 Läufe mit Commit, danach Eskalation, danach `noop`.
 - [ ] Soll `timeout-minutes` für große Majors höher als 15 sein, oder soll der Agent bei Frameworks-Majors früher eskalieren? #75 lief 14:15 Minuten und 364 AIC.
+- [ ] Endet der Agent nach der Prompt-Änderung immer mit Push, Kommentar oder `noop`? An einem roten Renovate-PR beobachten.
