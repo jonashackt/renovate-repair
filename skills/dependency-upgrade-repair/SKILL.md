@@ -19,7 +19,7 @@ Stack specific details live in `references/`. Read the file for the repository's
 - Reproduce with the command CI uses. Run each part of it on its own.
 - Make the smallest change that fixes the failure (renamed API, moved package, changed option). Never delete, skip or weaken tests to get a green build.
 - Do not attempt migrations. A framework major that needs a rewrite (new config format, removed APIs across many files) is an escalation, not a fix.
-- Make at most 2 repair attempts per pull request. Each failed attempt costs a CI run and hides the real cause behind more commits.
+- Make at most 2 repair attempts per pull request. Each failed attempt costs a CI run and hides the real cause behind more commits. Count your own earlier comments on the pull request, not commits: Renovate rebases its branch and drops your commits, but the comments stay.
 
 ## GitHub Actions bumps
 

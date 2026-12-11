@@ -17,7 +17,7 @@ Renovate opens a PR on renovate/**  →  the repo's CI workflow turns red
 
 Guardrails:
 - The agent never merges. It only pushes to PRs authored by `app/renovate` (`required-author`).
-- It never deletes, disables or weakens tests. At most 2 repair attempts per PR, counted over commits not made by `renovate[bot]`.
+- It never deletes, disables or weakens tests. At most 2 repair attempts per PR, counted over the bot's own earlier comments. Commits don't work for this: when the branch conflicts, Renovate rebases it and the agent's fix commits disappear, which sent the agent into a loop of paid runs. An earlier escalation comment makes later runs a no-op.
 - If the cause is unclear, after 2 attempts, or when the fix would touch `.github/`, it leaves a review comment with the failing command or error instead of guessing.
 - gh-aw protects dependency files, `.github/` and `.claude/` by default. Each repo only unlocks what fixes need (for example `pom.xml` or `package.json`).
 - It doesn't attempt migrations: framework majors that need a rewrite get an escalation comment.
@@ -49,7 +49,7 @@ What a repo needs (details are worked out in the plan):
      "rebaseWhen": "conflicted"
    }
    ```
-   The number in front of the `+` is the **user ID of the bot account**, not the App ID. For the `renovate-repair` App it is `367013718` (check with `gh api 'users/renovate-repair[bot]' --jq .id`), so this line is the same in every repo that uses my App. If you create your own App, use its bot's ID. `rebaseWhen: "conflicted"` keeps Renovate from rebasing the branch and with that throwing away the agent's fix.
+   The number in front of the `+` is the **user ID of the bot account**, not the App ID. For the `renovate-repair` App it is `367013718` (check with `gh api 'users/renovate-repair[bot]' --jq .id`), so this line is the same in every repo that uses my App. If you create your own App, use its bot's ID. `rebaseWhen: "conflicted"` keeps Renovate from rebasing just because the branch is behind `main`. It does not protect the fix from a real conflict: when the branch conflicts (typically `package-lock.json` after other PRs were merged), Renovate still rebases and the agent's commit is gone. That is why the agent counts its own comments instead of commits, see the guardrails above.
 5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
    ```yaml
    ---

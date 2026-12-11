@@ -1,6 +1,6 @@
 # Renovate-Repair für andere Repos nutzbar machen
 
-Stand: 2026-12-11. Status: **Phase A abgeschlossen (2026-12-11), Tag `v1` gesetzt. Phase B (Nuxt-Repo) ist der nächste Schritt.** Die geteilten Teile kommen in dieses Repo (`jonashackt/renovate-repair`, öffentlich, Branch `main`, enthält bisher nur `LICENSE`). Erster Konsument ist `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` bleibt unverändert als Ein-Repo-Beispiel. `spring-boot-vuejs` bewusst später.
+Stand: 2026-12-11. Status: **Phase A abgeschlossen (2026-12-11), Tag `v1` gesetzt (am 2026-12-11 nach der Secret-Umbenennung und der Zähler-Änderung versetzt). Phase B (Nuxt-Repo) ist eingerichtet und lief zweimal Ende-zu-Ende, siehe "Ergebnisse Phase B". Offen: Verhalten des neuen Versuchszählers bei einem Rebase.** Die geteilten Teile kommen in dieses Repo (`jonashackt/renovate-repair`, öffentlich, Branch `main`, enthält bisher nur `LICENSE`). Erster Konsument ist `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` bleibt unverändert als Ein-Repo-Beispiel. `spring-boot-vuejs` bewusst später.
 
 Dieses Dokument wurde am 2026-12-11 aus dem Tutorial-Repo hierher kopiert und ist ab jetzt hier maßgeblich. Eine eventuelle Kopie im Tutorial (`docs/renovate-repair-rollout-plan.md`) ist veraltet. Die Vorlagen (`skill-pr-reviewer.md`, `maven-dependency-upgrade-review`) liegen weiter im Tutorial-Repo unter `/home/jonashackt/dev/github-agentic-workflows`.
 
@@ -36,6 +36,9 @@ Aufteilung für die Umsetzung: Was `on:` oder `permissions:` betrifft, bleibt im
 | Evals | Nicht in die Shared-Datei übernehmen | Der Judge unterstützt nur Copilot oder OpenAI, nicht Claude oder Requesty. Im Tutorial wurden sie entfernt. | **bestätigt 2026-12-10** |
 | Lock-Dateien und Renovate | Renovate darf `.lock.yml` bumpen (`node-version`, `gh-aw-actions`), keine Ausnahme per `packageRules` | Wer einmal einrichtet und liegen lässt, kompiliert nicht neu, also gibt es kein Ping-Pong. Der Preis: Mischzustand der Lock-Datei, ein ungetesteter Node-Major möglich. | **bestätigt 2026-12-10** |
 | `privileged-checkout`-Warnung | Akzeptiert, Checkout bleibt auf dem Branch-Namen (`workflow_run.head_branch`) | Trigger nur für Branches `renovate/**` und den Bot `renovate[bot]`. `head_sha` zu pinnen wurde als zu aufwendig verworfen. | **bestätigt 2026-12-09** |
+| Secret-Name der App | `GHAPP_PRIVATE_KEY` statt `APP_PRIVATE_KEY` | Verwechslungsgefahr mit anderen App-Keys. `GITHUB_` als Präfix ist bei Secrets verboten. | **bestätigt 2026-12-11** |
+| Automerge | Generell an, auch für Majors. Ausnahme per `packageRules` für Code, den `ci` nicht testen kann (`deployment/**`) | Der Bot soll sich kümmern, weil bei vielen Repos keine Zeit für manuelle Merges ist. Tor sind `ci` und der Agent. | **bestätigt 2026-12-11** |
+| Versuchszähler | Über frühere Kommentare von `renovate-repair[bot]` am PR, nicht über Commits. Frühere Eskalation: `noop` | Renovate rebased bei Konflikten (z. B. `package-lock.json`) und verwirft die Commits des Agenten. Die Kommentare bleiben. | **bestätigt 2026-12-11**, Wirkung ungetestet |
 | Modus "andere PRs reviewen" (`pull_request: ready_for_review`) | Empfehlung: weglassen | Hat mit der Reparatur roter Renovate-PRs nichts zu tun, kostet pro Konsument einen zusätzlichen Trigger und verlängert den Prompt. | **offen** |
 
 Vom Nutzer **abgelehnt/verworfen**: Detailplan für `spring-boot-vuejs` jetzt.
@@ -93,16 +96,26 @@ Default-Branch `master`. Maven-Multimodul (frontend + backend), Spring Boot 2.7.
 ### Phase B: `microservice-ui-nuxt-js` einbinden
 
 Zuerst im Zielrepo, ohne Agent:
-- [ ] Neuer Workflow `ci.yml` (`name: ci`): `npm install`, `npm run test`, `npm run build`, ohne Secrets und ohne Deploy.
-- [ ] Beide Deploy-Workflows auf `branches: [main]` beschränken.
-- [ ] Branch-Protection: Pflicht-Check `ci`. **Achtung:** Das Nuxt-Repo nutzt `automergeType: "branch"`, Renovate pusht dort direkt auf `main`. Verlangt ein Ruleset "Require a pull request before merging" (wie im Tutorial), kann es das nicht mehr (nicht getestet, übliche GitHub-Logik). Dann in `renovate.json` auf `automergeType: "pr"` umstellen.
+- [x] Neuer Workflow `ci.yml` (`name: ci`): `npm install`, `npm run test`, `npm run build`, ohne Secrets und ohne Deploy.
+- [x] Beide Deploy-Workflows auf `branches: [main]` beschränken.
+- [x] Branch-Protection: Pflicht-Check `ci` (Ruleset mit Pull-Request-Pflicht, `automergeType` ist deshalb `"pr"`). **Achtung:** Das Nuxt-Repo nutzt `automergeType: "branch"`, Renovate pusht dort direkt auf `main`. Verlangt ein Ruleset "Require a pull request before merging" (wie im Tutorial), kann es das nicht mehr (nicht getestet, übliche GitHub-Logik). Dann in `renovate.json` auf `automergeType: "pr"` umstellen.
 
 Dann:
-- [ ] Dünner Workflow `.github/workflows/renovate-repair.md` im Zielrepo, Vorlage ist `skill-pr-reviewer.md` aus dem Tutorial. Enthält nur, was sich nicht importieren lässt: `on:` mit **`bots: ["renovate[bot]"]`** (ohne das scheitert die Rollenprüfung, `renovate[bot]` hat im Repo die Berechtigung `none`, und der Agent-Job wird übersprungen), `workflow_run.workflows: ["ci"]` und `branches: ["renovate/**"]`, `if:` (nur bei `failure`), `concurrency` (Schlüssel aus Branch + `conclusion`), **`permissions:`** (`contents`, `issues`, `pull-requests`, `actions` jeweils `read`, laut Doku werden Berechtigungen aus Imports nur geprüft, nicht übernommen), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` und `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` mit `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `protected_excludes: [/package.json, /package-lock.json]`. Zusätzlich im dünnen Workflow selbst `network.allowed: [node]` und `tools.bash: [npm:*, node:*]` (werden mit den festen Einträgen der Shared-Datei zusammengeführt, es sind keine Parameter). Lauffähige Vorlage: `test/consumer-npm/renovate-repair.md` in diesem Repo. Danach `gh aw compile --approve` (neue Secrets lösen sonst die Sicherheitsabfrage aus).
-- [ ] Secrets setzen: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` (das ist ein **Requesty-Schlüssel**, siehe Tutorial-README, Abschnitt zu `ANTHROPIC_AUTH_TOKEN` gegen `ANTHROPIC_API_KEY`) und `GHAPP_PRIVATE_KEY` (der Schlüssel ist nur bei der Erstellung der App verfügbar, notfalls neuen Schlüssel erzeugen).
-- [ ] App `renovate-repair` auf das Repo erweitern (nur manuell in der UI möglich).
-- [ ] `renovate.json` im Zielrepo: `gitIgnoredAuthors`, `rebaseWhen: "conflicted"`, `config:base` → `config:recommended`.
-- [ ] Erwarteter Agent-Umfang festhalten: nicht anfassen sollen Majors wie Nuxt 3 → 4 und `@pulumi/awsx` 3, nie Workflows. Der Agent eskaliert dann per Review-Kommentar.
+- [x] Dünner Workflow `.github/workflows/renovate-repair.md` im Zielrepo, Vorlage ist `skill-pr-reviewer.md` aus dem Tutorial. Enthält nur, was sich nicht importieren lässt: `on:` mit **`bots: ["renovate[bot]"]`** (ohne das scheitert die Rollenprüfung, `renovate[bot]` hat im Repo die Berechtigung `none`, und der Agent-Job wird übersprungen), `workflow_run.workflows: ["ci"]` und `branches: ["renovate/**"]`, `if:` (nur bei `failure`), `concurrency` (Schlüssel aus Branch + `conclusion`), **`permissions:`** (`contents`, `issues`, `pull-requests`, `actions` jeweils `read`, laut Doku werden Berechtigungen aus Imports nur geprüft, nicht übernommen), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` und `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` mit `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `protected_excludes: [/package.json, /package-lock.json]`. Zusätzlich im dünnen Workflow selbst `network.allowed: [node]` und `tools.bash: [npm:*, node:*]` (werden mit den festen Einträgen der Shared-Datei zusammengeführt, es sind keine Parameter). Lauffähige Vorlage: `test/consumer-npm/renovate-repair.md` in diesem Repo. Danach `gh aw compile --approve` (neue Secrets lösen sonst die Sicherheitsabfrage aus).
+- [x] Secrets setzen: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` (das ist ein **Requesty-Schlüssel**, siehe Tutorial-README, Abschnitt zu `ANTHROPIC_AUTH_TOKEN` gegen `ANTHROPIC_API_KEY`) und `GHAPP_PRIVATE_KEY` (der Schlüssel ist nur bei der Erstellung der App verfügbar, notfalls neuen Schlüssel erzeugen).
+- [x] App `renovate-repair` auf das Repo erweitern (nur manuell in der UI möglich).
+- [x] `renovate.json` im Zielrepo: `gitIgnoredAuthors`, `rebaseWhen: "conflicted"`, `config:base` → `config:recommended`.
+- [x] Erwarteter Agent-Umfang festhalten (Praxis weicht ab, siehe Ergebnisse): nicht anfassen sollen Majors wie Nuxt 3 → 4 und `@pulumi/awsx` 3, nie Workflows. Der Agent eskaliert dann per Review-Kommentar.
+
+### Ergebnisse Phase B (2026-12-11)
+
+- **PR #74 (happy-dom 21):** `ci` rot, Agent hob `@nuxt/test-utils` auf 3.23.0 und erzeugte die Lockfile neu, `ci` grün. Rund 66 AIC.
+- **PR #75 (Nuxt 4):** Der Agent eskalierte nicht, sondern hob `nuxt` 4, `@nuxt/test-utils` 4.5.0 und `vitest` 5 an, `ci` grün. Rund 364 AIC, Agent-Job 14:15 Minuten bei 15 Minuten Timeout, gesamter Lauf rund 17 Minuten. Das ist mehr als die Leitplanke "keine Migrationen" erwarten lässt.
+- **Schleife:** #75 war `CONFLICTING`, Renovate rebasete den Branch und der Fix-Commit war weg. `ci` wurde wieder rot und ein zweiter Agent-Lauf startete (von Hand abgebrochen). Ursache: Der Zähler zählte Commits. Behoben durch den Zähler über Kommentare, im Repo noch nicht mit einem echten Rebase getestet. Der Lauf kostet ohne Begrenzung nur die tägliche AIC-Schranke (5000) als Bremse.
+- **Deploy-Workflows nur auf `main`:** Renovate mergte danach Pulumi-Updates (#84) allein auf grünes `ci`. Gegenmaßnahme im Nuxt-Repo: `tsc --noEmit -p deployment` in `ci` (fängt Typbrüche, keine AWS-Laufzeitfehler) und `packageRules` mit `automerge: false` für `deployment/**`.
+- **Unabhängig vom Agenten:** Der Pulumi-Deploy auf `main` ist rot (`PutBucketAcl ... MissingSecurityHeader` bei `aws.s3.BucketAclV2`, vermutlich AWS-seitig, nicht verifiziert). Außerdem meldet Renovate bei #74 und #75 `Artifact update failure` (`EALLOWREMOTE` beim Lockfile-Update).
+- **Remote-Auflösung:** `@v1` für Import und Skill lösen sich im Konsumenten auf (Kompilieren ok, Laufzeit ok).
+- `rebaseWhen: "conflicted"` verhindert nur Rebases wegen "behind", nicht bei echten Konflikten.
 
 ### Phase C: später
 
@@ -116,7 +129,7 @@ Dann:
 
 ## Offene Punkte
 
-- [ ] Funktionieren Remote-Imports mit Array-Parametern und Remote-`skills:` bei einem persönlichen Account (Kompilieren und Laufzeit)? Rückfall: feste Profile (`maven`, `npm`) als getrennte Import-Dateien.
+- [x] Funktionieren Remote-Imports mit Array-Parametern und Remote-`skills:` bei einem persönlichen Account (Kompilieren und Laufzeit)? Ja, siehe Ergebnisse Phase B. Rückfall: feste Profile (`maven`, `npm`) als getrennte Import-Dateien.
 - [ ] Funktioniert `gh aw update` für Repos eines persönlichen Accounts?
 - [ ] Gibt es ein Limit für Agent-Läufe pro Tag in gh-aw? Sonst weckt jeder rote PR einen Lauf. Bekannt ist nur die tägliche AIC-Schranke (5000 laut Logs).
 - [ ] Sind `package.json` und `package-lock.json` in `protected_excludes` vertretbar? Lockfile-Änderungen sind sensibler als `pom.xml`.
@@ -126,7 +139,7 @@ Dann:
 - [ ] Reichen `npm:*` und `node:*` als Bash-Allowlist, oder braucht der Build `npx`?
 - [ ] Modus "andere PRs reviewen" (`pull_request: ready_for_review`) weglassen? Empfehlung ja, siehe Entscheidungstabelle.
 - [ ] Sind `permissions:` und `timeout-minutes` wirklich nicht importierbar? Die Doku sagt es für `permissions` (nur geprüft), für `timeout-minutes` habe ich nichts gefunden. Beim ersten Kompilieren prüfen.
-- [ ] Legt Renovate bei `automergeType: "branch"` einen PR an, sobald der Branch rot ist? Der Agent findet den PR über den Branch-Namen und braucht ihn. Am roten PR #83 oder #82 im Nuxt-Repo beobachten.
+- [x] (erledigt, `automergeType` ist `"pr"`) Legt Renovate bei `automergeType: "branch"` einen PR an, sobald der Branch rot ist? Der Agent findet den PR über den Branch-Namen und braucht ihn. Am roten PR #83 oder #82 im Nuxt-Repo beobachten.
 
 ## Erwartungen und bekannte Warnungen
 
@@ -150,3 +163,5 @@ Harmlose Meldungen, die keine Fehler sind:
 - Die App braucht `Actions: read` und `Checks: read`, sonst scheitert der `conclusion`-Job.
 - Die Import-Pfade (`jonashackt/renovate-repair/...@v1`) stehen in den Workflow- und Lock-Dateien aller Konsumenten. Den Repo-Namen deshalb nicht mehr ändern.
 - Das Tutorial-Repo hat einen Concurrency-Schlüssel und ein `if:` für den Maven-Fall. Beides in den dünnen Workflow des Konsumenten übernehmen, nicht neu erfinden.
+- [ ] Greift der Versuchszähler über Kommentare bei einem echten Rebase (z. B. #75)? Erwartet: höchstens 2 Läufe mit Commit, danach Eskalation, danach `noop`.
+- [ ] Soll `timeout-minutes` für große Majors höher als 15 sein, oder soll der Agent bei Frameworks-Majors früher eskalieren? #75 lief 14:15 Minuten und 364 AIC.
