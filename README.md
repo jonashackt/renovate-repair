@@ -2,8 +2,6 @@
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 
-> **Status: not tagged yet.** The shared file and the skill exist and compile locally in a throwaway consumer. Remote resolution (`@v1`) is untested until the tag is pushed, see [docs/rollout-plan.md](docs/rollout-plan.md).
-
 Built on [GitHub Agentic Workflows](https://github.github.com/gh-aw/) (gh-aw). The setup was developed and explained in one repository in [github-agentic-workflows](https://github.com/jonashackt/github-agentic-workflows), which stays the "how it works in a single repo" tutorial. This repo is for using the same thing across many repositories and other languages.
 
 ## How it works
@@ -23,6 +21,12 @@ Guardrails:
 - If the cause is unclear, after 2 attempts, or when the fix would touch `.github/`, it leaves a review comment with the failing command or error instead of guessing.
 - gh-aw protects dependency files, `.github/` and `.claude/` by default. Each repo only unlocks what fixes need (for example `pom.xml` or `package.json`).
 - It doesn't attempt migrations: framework majors that need a rewrite get an escalation comment.
+
+## Prerequisites
+
+The setup only works safely if the repo meets this condition. Fix it first, then follow the checklist below.
+
+- **No infrastructure deployments (and no secrets) in the CI workflow that runs on `renovate/**`.** The agent wakes on the build's result and reproduces it locally with `build_cmd`. A deploy step can't be reproduced, a missing cloud credential looks like broken code, and every push to a Renovate branch (including the agent's fix commits) would roll out unreviewed dependency updates. Split the pipeline: a `ci` workflow that only installs, tests and builds, and the deploy workflows restricted to `main` (`on: push: branches: [main]`).
 
 ## Use it in your repo
 
@@ -86,7 +90,21 @@ What a repo needs (details are worked out in the plan):
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
    The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets.
-6. **Branch protection** requiring the CI check. If Renovate uses `automergeType: "branch"` (direct push), a rule that requires pull requests blocks it, switch it to `"pr"` then.
+6. **Branch protection** on `main`, requiring the `ci` check, so Renovate only merges green PRs. See [below](#protect-the-main-branch).
+
+### Protect the main branch
+
+Without protection Renovate could merge a PR whose build is red, or the agent's fix could be pushed past a failing check. Create a __New branch ruleset__ under __Rules > Rulesets__ in the repository settings:
+
+- Choose yourself as a bypass and set the target branch to the `default` branch (which is `main`).
+- Check `Require a pull request before merging` with 0 required approvals, so Renovate doesn't block itself. Also check `Block force pushes`.
+- Check `Require status checks to pass` and add the `ci` check, the workflow job the agent is woken by.
+
+![](docs/github-protected-main-branch.png)
+
+That's it, your `main` branch should be protected.
+
+Renovate's `automergeType` matters here. With `"branch"` Renovate pushes straight to `main` without a PR, which a rule requiring pull requests blocks (not tested, usual GitHub logic). Switch it to `"pr"` in `renovate.json` then.
 
 ## What's in this repo
 
