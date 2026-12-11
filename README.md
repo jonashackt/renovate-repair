@@ -115,6 +115,33 @@ That's it, your `main` branch should be protected.
 
 Renovate's `automergeType` matters here. With `"branch"` Renovate pushes straight to `main` without a PR, which a rule requiring pull requests blocks (not tested, usual GitHub logic). Switch it to `"pr"` in `renovate.json` then.
 
+### Let Renovate automerge everything the CI can test
+
+The point of the agent is that you don't have to look at each Renovate PR. So turn automerge on generally, majors included, instead of the common `"major": { "automerge": false }`:
+
+```json
+{
+  "automerge": true,
+  "automergeType": "pr"
+}
+```
+
+The gates are the required `ci` check and the agent. A major that breaks the build gets a fix, or an escalation comment if it needs a real migration. An escalated PR stays red and isn't merged, so it waits for you.
+
+The gate is only as good as `ci`. Take automerge away from everything `ci` can't really test, for example infrastructure code that is only exercised by a deployment on `main`, with a `packageRules` entry:
+
+```json
+"packageRules": [
+  {
+    "description": "Only a typecheck covers these, so merge by hand",
+    "matchFileNames": ["deployment/**"],
+    "automerge": false
+  }
+]
+```
+
+Package rules override the top-level setting, so this also holds for majors.
+
 ## What's in this repo
 
 | Path | Purpose |
