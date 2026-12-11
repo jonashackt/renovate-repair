@@ -4,15 +4,15 @@ Shared building blocks for a Renovate-repair agent built on GitHub Agentic Workf
 
 ## Start here
 
-Read `docs/rollout-plan.md` first. It has the decisions, verified facts (with commands to re-check them), the task list per phase and known pitfalls. The first consumer is `jonashackt/microservice-ui-nuxt-js`. Check the current state before acting (`git log`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`), the plan can be stale.
+Read `README.md` for the architecture (flow and guardrails) and `docs/rollout-plan.md` for the decisions, verified facts (with commands to re-check them), the task list per phase and known pitfalls. The first consumer is `jonashackt/microservice-ui-nuxt-js`. Check the current state before acting (`git log`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`), the plan can be stale. The README's usage snippet is a sketch until `v1` is tagged, update it together with the real files.
 
-## Working rules (from the owner)
+## Working rules
 
-- Chat in German. Everything written to files (README, comments, skills, workflows) in English.
-- Never commit or push without asking first. Once confirmed, pushing straight to `main` is fine.
-- `jonashackt/github-agentic-workflows` (local: `/home/jonashackt/dev/github-agentic-workflows`) stays unchanged. It is the one-repo tutorial and only serves as a template here. Do not edit it from this repo's sessions.
-- Don't hand-edit `*.lock.yml`. Change the `.md` and run `gh aw compile`. New secrets in frontmatter need `gh aw compile --approve`.
-- Prefer verifying against logs or docs over assuming. Say clearly what is unverified.
+Language, commit and push habits are in the owner's global `~/.claude/CLAUDE.md` (chat in German, files in English, commit only after asking). Specific to this repo:
+
+- The owner's decision: `jonashackt/github-agentic-workflows` (local: `/home/jonashackt/dev/github-agentic-workflows`) stays unchanged. It is the one-repo tutorial and only serves as a template here. Do not edit it from this repo's sessions.
+- Technical rule: don't hand-edit `*.lock.yml`. Change the `.md` and run `gh aw compile`. New secrets in frontmatter need `gh aw compile --approve`.
+- Working habit, not a requirement from the owner: verify against logs or docs instead of assuming, and say clearly what is unverified.
 
 ## gh-aw facts that bit us
 

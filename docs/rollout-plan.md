@@ -15,6 +15,12 @@ Dieses Dokument wurde am 2026-12-11 aus dem Tutorial-Repo hierher kopiert und is
 
 Das Setup in `github-agentic-workflows` läuft Ende-zu-Ende: roter `build-publish` auf `renovate/**` → `skill-pr-reviewer` weckt einen Claude-Agenten → Fix-Commit von `renovate-repair[bot]` → grüner Build → Renovate mergt. Es ist aber an Java/Maven gekoppelt und trägt Repo-Konstanten. Ziel: einmal sauber verallgemeinern, dann pro Repo nur eine kleine Datei, zwei Secrets und eine App-Installation. Der Nutzer hat 100+ öffentliche Repos und will "einmal einrichten und liegen lassen".
 
+## Architektur
+
+Ablauf und Leitplanken stehen in der [README](../README.md), Abschnitt "How it works". Sie ist die einzige Quelle, hier nicht doppeln.
+
+Aufteilung für die Umsetzung: Was `on:` oder `permissions:` betrifft, bleibt im dünnen Workflow des Konsumenten (nicht importierbar). Alles Übrige (Engine, Tools, Safe-Outputs, Prompt) liegt in `shared/renovate-repair.md`. Der Skill kommt über `skills:` direkt aus diesem Repo.
+
 ## Entscheidungen
 
 | Thema | Entscheidung | Warum | Status |
@@ -27,6 +33,10 @@ Das Setup in `github-agentic-workflows` läuft Ende-zu-Ende: roter `build-publis
 | Reihenfolge | Erst Nuxt-Repo (nur Node), dann `spring-boot-vuejs` | Nutzer: Maven + npm sei ein "Komplexitätshammer". | **bestätigt** |
 | Erster Konsument | `microservice-ui-nuxt-js` (nur Node) | Kleinster Fall ohne Java. Dort lässt sich auch der echte Regressionstest fahren, es gibt rote Renovate-PRs. | **bestätigt 2026-12-11** |
 | Tutorial-Repo | `github-agentic-workflows` bleibt **unverändert** als "wie mache ich das in nur einem Repo" (Workflow, Skill und Lock-Datei bleiben dort, wie sie sind) | Zeigt die Lösung ohne Abstraktion. Das Maven-Setup dient dem neuen Repo nur als Vorlage. | **bestätigt 2026-12-11** |
+| Evals | Nicht in die Shared-Datei übernehmen | Der Judge unterstützt nur Copilot oder OpenAI, nicht Claude oder Requesty. Im Tutorial wurden sie entfernt. | **bestätigt 2026-12-10** |
+| Lock-Dateien und Renovate | Renovate darf `.lock.yml` bumpen (`node-version`, `gh-aw-actions`), keine Ausnahme per `packageRules` | Wer einmal einrichtet und liegen lässt, kompiliert nicht neu, also gibt es kein Ping-Pong. Der Preis: Mischzustand der Lock-Datei, ein ungetesteter Node-Major möglich. | **bestätigt 2026-12-10** |
+| `privileged-checkout`-Warnung | Akzeptiert, Checkout bleibt auf dem Branch-Namen (`workflow_run.head_branch`) | Trigger nur für Branches `renovate/**` und den Bot `renovate[bot]`. `head_sha` zu pinnen wurde als zu aufwendig verworfen. | **bestätigt 2026-12-09** |
+| Modus "andere PRs reviewen" (`pull_request: ready_for_review`) | Empfehlung: weglassen | Hat mit der Reparatur roter Renovate-PRs nichts zu tun, kostet pro Konsument einen zusätzlichen Trigger und verlängert den Prompt. | **offen** |
 
 Vom Nutzer **abgelehnt/verworfen**: Detailplan für `spring-boot-vuejs` jetzt.
 
@@ -71,9 +81,9 @@ Default-Branch `master`. Maven-Multimodul (frontend + backend), Spring Boot 2.7.
 
 `github-agentic-workflows` wird dabei **nicht angefasst**. Die dortigen Dateien (`.github/workflows/skill-pr-reviewer.md`, `.github/skills/maven-dependency-upgrade-review/`) sind nur die Vorlage.
 
-- [ ] `shared/renovate-repair.md` anlegen (ohne `on:`): Engine, `tools.github`, `checkout`, `safe-outputs` inkl. `github-app`, Bash-Basis (`git log:*`, `git diff:*`), Network-Basis, Prompt-Verfahren. Parameter per `import-schema`: `build_cmd`, `stack`, `app_description`, `bash_tools` (Array), `network_ecosystems` (Array), `protected_excludes` (Array).
+- [ ] `shared/renovate-repair.md` anlegen (ohne `on:` und ohne `permissions:`, beides bleibt im Konsumenten): Engine (`claude` mit `ANTHROPIC_BASE_URL: https://router.eu.requesty.ai`, `model-catalog: false`), `tools.github` (`toolsets: [repos, issues, pull_requests]`, `min-integrity: approved`, `trusted-users: [renovate[bot]]`), `checkout` (`ref: ${{ github.event.workflow_run.head_branch }}`, `fetch-depth: 0`), `safe-outputs` (`github-app` mit Client-ID und `APP_PRIVATE_KEY`, `push-to-pull-request-branch` mit `target: "*"`, `required-author: app/renovate`, `github-token-for-extra-empty-commit: none`, `protected-files: request-review` mit Ausnahme aus `protected_excludes`, `create-pull-request-review-comment`), Bash-Basis (`git log:*`, `git diff:*`), Network-Basis (`defaults` plus `router.eu.requesty.ai`), Prompt-Verfahren (Vorlage: Prompt von `skill-pr-reviewer.md`, inklusive "pull_request_number mitgeben", jeden Befehl einzeln ausführen). Parameter per `import-schema`: `build_cmd`, `stack`, `app_description`, `bash_tools` (Array), `network_ecosystems` (Array), `protected_excludes` (Array). Prüfen, ob `timeout-minutes` importierbar ist, sonst bleibt es im Konsumenten.
 - [ ] Skill anlegen: `skills/dependency-upgrade-repair/SKILL.md` (generisches Verfahren, aus `maven-dependency-upgrade-review` abgeleitet) plus `references/npm.md` und `references/github-actions.md`. `references/maven.md` aus der Vorlage mitschreiben, aber als **ungetestet** markieren, bis ein Maven-Repo eingebunden ist. Der Agent liest nur die per `stack` genannten Referenzen, Dateierkennung (`pom.xml`, `package.json`) als Rückfall.
-- [ ] README des Repos: was es tut, Architektur (ein Absatz), Onboarding-Checkliste pro Repo (Phase B), Verweis auf das Tutorial `github-agentic-workflows`. Topics setzen (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
+- [ ] README des Repos: was es tut, die Architektur aus dem Abschnitt oben (Ablauf und Leitplanken, kurz halten), Onboarding-Checkliste pro Repo (Phase B), Verweis auf das Tutorial `github-agentic-workflows` für Details zu Requesty-Engine, GitHub App und Branch-Protection (dort ausführlich beschrieben, nicht doppeln). Topics setzen (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
 - [ ] Tag `v1` setzen und pushen. Danach prüfen, dass sich Import und Skill aus einem Konsumenten auflösen (siehe Phase B).
 
 ### Phase B: `microservice-ui-nuxt-js` einbinden
@@ -81,11 +91,11 @@ Default-Branch `master`. Maven-Multimodul (frontend + backend), Spring Boot 2.7.
 Zuerst im Zielrepo, ohne Agent:
 - [ ] Neuer Workflow `ci.yml` (`name: ci`): `npm install`, `npm run test`, `npm run build`, ohne Secrets und ohne Deploy.
 - [ ] Beide Deploy-Workflows auf `branches: [main]` beschränken.
-- [ ] Branch-Protection: Pflicht-Check `ci`.
+- [ ] Branch-Protection: Pflicht-Check `ci`. **Achtung:** Das Nuxt-Repo nutzt `automergeType: "branch"`, Renovate pusht dort direkt auf `main`. Verlangt ein Ruleset "Require a pull request before merging" (wie im Tutorial), kann es das nicht mehr (nicht getestet, übliche GitHub-Logik). Dann in `renovate.json` auf `automergeType: "pr"` umstellen.
 
 Dann:
-- [ ] Dünner Workflow `.github/workflows/renovate-repair.md` im Zielrepo, Vorlage ist `skill-pr-reviewer.md` aus dem Tutorial. Enthält nur `on:` (`workflow_run.workflows: ["ci"]`, `branches: ["renovate/**"]`), `if:` (nur bei `failure`), `concurrency` (Schlüssel aus Branch + `conclusion`), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` und `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` mit `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `bash_tools: [npm:*, node:*]`, `network_ecosystems: [node]`, `protected_excludes: [/package.json, /package-lock.json]`. Danach `gh aw compile --approve` (neue Secrets lösen sonst die Sicherheitsabfrage aus).
-- [ ] Secrets setzen: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` und `APP_PRIVATE_KEY` (der Schlüssel ist nur bei der Erstellung der App verfügbar, notfalls neuen Schlüssel erzeugen).
+- [ ] Dünner Workflow `.github/workflows/renovate-repair.md` im Zielrepo, Vorlage ist `skill-pr-reviewer.md` aus dem Tutorial. Enthält nur, was sich nicht importieren lässt: `on:` mit **`bots: ["renovate[bot]"]`** (ohne das scheitert die Rollenprüfung, `renovate[bot]` hat im Repo die Berechtigung `none`, und der Agent-Job wird übersprungen), `workflow_run.workflows: ["ci"]` und `branches: ["renovate/**"]`, `if:` (nur bei `failure`), `concurrency` (Schlüssel aus Branch + `conclusion`), **`permissions:`** (`contents`, `issues`, `pull-requests`, `actions` jeweils `read`, laut Doku werden Berechtigungen aus Imports nur geprüft, nicht übernommen), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` und `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` mit `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `bash_tools: [npm:*, node:*]`, `network_ecosystems: [node]`, `protected_excludes: [/package.json, /package-lock.json]`. Danach `gh aw compile --approve` (neue Secrets lösen sonst die Sicherheitsabfrage aus).
+- [ ] Secrets setzen: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` (das ist ein **Requesty-Schlüssel**, siehe Tutorial-README, Abschnitt zu `ANTHROPIC_AUTH_TOKEN` gegen `ANTHROPIC_API_KEY`) und `APP_PRIVATE_KEY` (der Schlüssel ist nur bei der Erstellung der App verfügbar, notfalls neuen Schlüssel erzeugen).
 - [ ] App `renovate-repair` auf das Repo erweitern (nur manuell in der UI möglich).
 - [ ] `renovate.json` im Zielrepo: `gitIgnoredAuthors`, `rebaseWhen: "conflicted"`, `config:base` → `config:recommended`.
 - [ ] Erwarteter Agent-Umfang festhalten: nicht anfassen sollen Majors wie Nuxt 3 → 4 und `@pulumi/awsx` 3, nie Workflows. Der Agent eskaliert dann per Review-Kommentar.
@@ -110,6 +120,21 @@ Dann:
 - [ ] Bestätigung der übrigen Annahmen in der Entscheidungstabelle (Architektur, Client-ID in der Shared-Datei, ein generischer Skill, Sichtbarkeit öffentlich).
 - [ ] Lösen sich Remote-Imports und Remote-Skills aus einem **öffentlichen** Repo ohne Token auf, sowohl beim Kompilieren als auch zur Laufzeit im Konsumenten? Das ist die erste Prüfung nach dem Tag `v1`.
 - [ ] Reichen `npm:*` und `node:*` als Bash-Allowlist, oder braucht der Build `npx`?
+- [ ] Modus "andere PRs reviewen" (`pull_request: ready_for_review`) weglassen? Empfehlung ja, siehe Entscheidungstabelle.
+- [ ] Sind `permissions:` und `timeout-minutes` wirklich nicht importierbar? Die Doku sagt es für `permissions` (nur geprüft), für `timeout-minutes` habe ich nichts gefunden. Beim ersten Kompilieren prüfen.
+- [ ] Legt Renovate bei `automergeType: "branch"` einen PR an, sobald der Branch rot ist? Der Agent findet den PR über den Branch-Namen und braucht ihn. Am roten PR #83 oder #82 im Nuxt-Repo beobachten.
+
+## Erwartungen und bekannte Warnungen
+
+Erfahrungswerte aus dem Tutorial-Repo (Maven), im Nuxt-Repo zu bestätigen:
+- Renovate reagiert etwa 2 Minuten nach dem Setzen der Rebase-Checkbox. Nach dem Fix des Agenten dauerte es rund 25 Minuten bis zum Automerge.
+- Ein Fix kostet etwa 36 AIC. Die tägliche Schranke liegt laut Logs bei 5000 AIC. Läuft ein Agent-Run in einen Abbruch, fehlt die Abrechnung, und gh-aw nimmt pauschal 1000 AIC an.
+
+Harmlose Meldungen, die keine Fehler sind:
+- `Skill conflict (scope_collision)`: gleicher Skill liegt lokal und wird zusätzlich nach `.claude/skills` installiert. Mit Remote-Skill aus diesem Repo sollte das entfallen.
+- Detection `ERR_VALIDATION ... .bundle (offline diff unavailable)`: die Detection prüft das Git-Bundle nicht, die `.patch`-Datei liegt daneben. Ob die Änderung darüber geprüft wird, ist nicht verifiziert.
+- Compiler-Warnungen `engine.cooldown` und `privileged-checkout`: siehe Entscheidungstabelle.
+- `Removed symbolic link before artifact upload`: Info des Artefakt-Uploads.
 
 ## Bekannte Fallstricke aus dieser Sitzung
 
