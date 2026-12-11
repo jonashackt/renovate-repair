@@ -36,10 +36,10 @@ What a repo needs (details are worked out in the plan):
 2. **The `renovate-repair` GitHub App** installed on the repo. The agent pushes its fix with this App's token, so the commit comes from `renovate-repair[bot]` and, unlike a push with the default `GITHUB_TOKEN`, starts the CI workflow again. Creating the App is a one-time job, see [docs/github-app.md](docs/github-app.md) (permissions, private key handling, installation). For every further repo, add the repo to the App's installation (Settings > Applications > Installed GitHub Apps > Configure > Repository access), the repo's own settings can't do this.
 3. **Two secrets in each repo.** There is no organization on a personal account, so there are no account-wide secrets:
    ```bash
-   gh secret set GHAPP_PRIVATE_KEY -R <owner>/<repo> < renovate-repair.private-key.pem
+   gh secret set GHAPP_PRIVATE_KEY -R <owner>/<repo> < ~/.config/renovate-repair/private-key.pem
    gh secret set ANTHROPIC_API_KEY -R <owner>/<repo>
    ```
-   `GHAPP_PRIVATE_KEY` is the App's private key (the `.pem` file). GitHub shows it only once when you generate it, so keep it safe or generate a new one. `ANTHROPIC_API_KEY` is a Requesty key (EU router) in my setup, see the tutorial for why it is not a plain Anthropic key.
+   `GHAPP_PRIVATE_KEY` is the App's private key. The path is where [docs/github-app.md](docs/github-app.md#4-store-the-private-key) tells you to keep the `.pem` file once, so this line is all you repeat per repo. `ANTHROPIC_API_KEY` is a Requesty key (EU router) in my setup, see the tutorial for why it is not a plain Anthropic key.
 4. **Renovate config, and above all `gitIgnoredAuthors`.** This is the setting people forget: without it the whole loop stalls. Renovate treats every commit by someone else on its branch as a manual edit, marks the PR as edited and stops touching and merging it. The agent's fix commit is exactly that, so the bot's address has to be ignored:
    ```json
    {
