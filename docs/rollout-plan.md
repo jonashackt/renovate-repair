@@ -1,213 +1,216 @@
-# Renovate-Repair für andere Repos nutzbar machen
+# Making renovate-repair usable for other repos
 
-Stand: 2026-12-16. Status: **Phase A und B abgeschlossen, das Setup läuft im Nuxt-Repo Ende-zu-Ende (Reparatur, Eskalation per Inline-Kommentar, Automerge). `v1` zeigt auf `52df441`. Offen sind Haltbarkeit des Versuchszählers bei einem echten Rebase, ein Drift-Check für Lock-Dateien und Phase C.** Die geteilten Teile liegen in diesem Repo (`jonashackt/renovate-repair`, öffentlich, Branch `main`). Erster Konsument ist `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` bleibt unverändert als Ein-Repo-Beispiel. `spring-boot-vuejs` bewusst später.
+As of 2026-12-16. Status: **Phases A and B are done, the setup runs end to end in the Nuxt repo (repair, escalation as an inline comment, automerge). `v1` points to `52df441`. Open: whether the attempt counter holds across a real rebase, a drift check for lock files, and phase C.** The shared parts live in this repo (`jonashackt/renovate-repair`, public, branch `main`). First consumer is `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` stays unchanged as the single-repo example. `spring-boot-vuejs` deliberately comes last.
 
-Dieses Dokument wurde am 2026-12-11 aus dem Tutorial-Repo hierher kopiert und ist ab jetzt hier maßgeblich. Eine eventuelle Kopie im Tutorial (`docs/renovate-repair-rollout-plan.md`) ist veraltet. Die Vorlagen (`skill-pr-reviewer.md`, `maven-dependency-upgrade-review`) liegen weiter im Tutorial-Repo unter `/home/jonashackt/dev/github-agentic-workflows`.
+This document was copied from the tutorial repo on 2026-12-11 and is authoritative here from now on. A copy in the tutorial (`docs/renovate-repair-rollout-plan.md`), if it exists, is outdated. The templates (`skill-pr-reviewer.md`, `maven-dependency-upgrade-review`) stay in the tutorial repo at `/home/jonashackt/dev/github-agentic-workflows`.
 
-## So setzt man hier wieder an
+## How to resume here
 
-1. Dieses Dokument lesen. Die Entscheidungen zu Ablageort und Name hat der Nutzer bestätigt, alle anderen Zeilen der Tabelle sind Annahmen des Assistenten und sollten bei Zweifel kurz abgeglichen werden.
-2. Aktuellen Stand prüfen, nicht diesem Dokument glauben: `git log --oneline -10` in beiden Repos, `gh repo view jonashackt/renovate-repair`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`.
-3. Phase A und B sind erledigt. Weiter mit den offenen Punkten unten und Phase C. Alle Befehle zum Nachprüfen der Fakten stehen bei den Fakten.
-4. Nutzer arbeitet Deutsch, README und Code-Kommentare sind Englisch. Er will Änderungen erst nach Bestätigung committen und pusht direkt auf `main`.
+1. Read this document. The user confirmed the decisions on location and name, all other rows of the table are assumptions of the assistant and should be checked briefly when in doubt.
+2. Check the current state, do not trust this document: `git log --oneline -10` in both repos, `gh repo view jonashackt/renovate-repair`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`.
+3. Phases A and B are done. Continue with the open points below, phase B2 and phase C. The commands to re-check the facts are next to the facts.
+4. The user chats in German, everything written to files is English. He wants changes committed only after confirmation. This repo is pushed straight to `main`, consumer repos with a protected `main` get a pull request.
 
-## Ziel
+## Goal
 
-Das Setup in `github-agentic-workflows` läuft Ende-zu-Ende: roter `build-publish` auf `renovate/**` → `skill-pr-reviewer` weckt einen Claude-Agenten → Fix-Commit von `renovate-repair[bot]` → grüner Build → Renovate mergt. Es ist aber an Java/Maven gekoppelt und trägt Repo-Konstanten. Ziel: einmal sauber verallgemeinern, dann pro Repo nur eine kleine Datei, zwei Secrets und eine App-Installation. Der Nutzer hat 100+ öffentliche Repos und will "einmal einrichten und liegen lassen".
+The setup in `github-agentic-workflows` runs end to end: red `build-publish` on `renovate/**` → `skill-pr-reviewer` wakes a Claude agent → fix commit by `renovate-repair[bot]` → green build → Renovate merges. It is coupled to Java/Maven and carries repo constants, though. Goal: generalise it once, then only a small file, two secrets and an app installation per repo. The user has 100+ public repos and wants to "set it up once and leave it alone".
 
-## Architektur
+## Architecture
 
-Ablauf und Leitplanken stehen in der [README](../README.md), Abschnitt "How it works". Sie ist die einzige Quelle, hier nicht doppeln.
+Flow and guardrails are described in the [README](../README.md), section "How it works". It is the only source, do not duplicate it here.
 
-Aufteilung für die Umsetzung: Was `on:` oder `permissions:` betrifft, bleibt im dünnen Workflow des Konsumenten (nicht importierbar). Alles Übrige (Engine, Tools, Safe-Outputs, Prompt) liegt in `shared/renovate-repair.md`. Der Skill kommt über `skills:` direkt aus diesem Repo.
+Split for the implementation: anything about `on:` or `permissions:` stays in the consumer's thin workflow (not importable). Everything else (engine, tools, safe outputs, prompt) lives in `shared/renovate-repair.md`. The skill comes straight from this repo via `skills:`.
 
-## Entscheidungen
+## Decisions
 
-| Thema | Entscheidung | Warum | Status |
+| Topic | Decision | Why | Status |
 |---|---|---|---|
-| Architektur | Dünner Workflow pro Repo + geteilte, parametrisierte Import-Datei + Remote-Skill | `workflow_run` feuert nur im Repo, das den Build besitzt, ein zentraler Agent geht nicht. Komplette Kopie per `gh aw add` würde 100 Kopien erzeugen, die driften. | Annahme |
-| Ablageort | Eigenes Repo `jonashackt/renovate-repair`, Tags `v1`, `v2` | Saubere Versionierung, `github-agentic-workflows` bleibt das Tutorial. Passt zum Namen der App und des Bots (`renovate-repair[bot]`). | **bestätigt 2026-12-11** |
-| Repo-Sichtbarkeit | Öffentlich | Remote-Imports und Remote-Skills lösen sich dann ohne Token auf (Annahme, nicht geprüft). Die Inhalte sind nicht geheim. | Annahme |
-| App-Client-ID | Fest in der Shared-Datei (`Iv23li50gy9aPrpDllkM`) | Öffentlich und für alle Repos gleich. Der Nutzer wollte keine Variable pro Repo. | Annahme |
-| Skill | Ein generischer Skill mit Stack-Referenzen | Mehrere Skills pro Ökosystem brechen bei Polyglot-Repos (Maven treibt npm). | Annahme |
-| Reihenfolge | Erst Nuxt-Repo (nur Node), dann `spring-boot-vuejs` | Nutzer: Maven + npm sei ein "Komplexitätshammer". | **bestätigt** |
-| Erster Konsument | `microservice-ui-nuxt-js` (nur Node) | Kleinster Fall ohne Java. Dort lässt sich auch der echte Regressionstest fahren, es gibt rote Renovate-PRs. | **bestätigt 2026-12-11** |
-| Tutorial-Repo | `github-agentic-workflows` bleibt **unverändert** als "wie mache ich das in nur einem Repo" (Workflow, Skill und Lock-Datei bleiben dort, wie sie sind) | Zeigt die Lösung ohne Abstraktion. Das Maven-Setup dient dem neuen Repo nur als Vorlage. | **bestätigt 2026-12-11** |
-| Evals | Nicht in die Shared-Datei übernehmen | Der Judge unterstützt nur Copilot oder OpenAI, nicht Claude oder Requesty. Im Tutorial wurden sie entfernt. | **bestätigt 2026-12-10** |
-| Lock-Dateien und Renovate | Renovate darf `.lock.yml` bumpen (`node-version`, `gh-aw-actions`), keine Ausnahme per `packageRules` | Wer einmal einrichtet und liegen lässt, kompiliert nicht neu, also gibt es kein Ping-Pong. Der Preis: Mischzustand der Lock-Datei, ein ungetesteter Node-Major möglich. | **bestätigt 2026-12-10** |
-| `privileged-checkout`-Warnung | Akzeptiert, Checkout bleibt auf dem Branch-Namen (`workflow_run.head_branch`) | Trigger nur für Branches `renovate/**` und den Bot `renovate[bot]`. `head_sha` zu pinnen wurde als zu aufwendig verworfen. | **bestätigt 2026-12-09** |
-| Secret-Name der App | `GHAPP_PRIVATE_KEY` statt `APP_PRIVATE_KEY` | Verwechslungsgefahr mit anderen App-Keys. `GITHUB_` als Präfix ist bei Secrets verboten. | **bestätigt 2026-12-11** |
-| Automerge | Generell an, auch für Majors. Ausnahme per `packageRules` für Code, den `ci` nicht testen kann (`deployment/**`) | Der Bot soll sich kümmern, weil bei vielen Repos keine Zeit für manuelle Merges ist. Tor sind `ci` und der Agent. | **bestätigt 2026-12-11** |
-| Versuchszähler | Über frühere Kommentare von `renovate-repair[bot]` am PR, nicht über Commits. Frühere Eskalation: `noop` | Renovate rebased bei Konflikten (z. B. `package-lock.json`) und verwirft die Commits des Agenten. Die Kommentare bleiben. | **bestätigt 2026-12-11**, Wirkung ungetestet |
-| Modus "andere PRs reviewen" (`pull_request: ready_for_review`) | Empfehlung: weglassen | Hat mit der Reparatur roter Renovate-PRs nichts zu tun, kostet pro Konsument einen zusätzlichen Trigger und verlängert den Prompt. | **offen** |
+| Architecture | Thin workflow per repo + shared, parameterised import file + remote skill | `workflow_run` only fires in the repo that owns the build, a central agent is impossible. A full copy via `gh aw add` would create 100 copies that drift. | Assumption |
+| Location | Own repo `jonashackt/renovate-repair`, tags `v1`, `v2` | Clean versioning, `github-agentic-workflows` stays the tutorial. Fits the name of the app and the bot (`renovate-repair[bot]`). | **confirmed 2026-12-11** |
+| Repo visibility | Public | Remote imports and remote skills then resolve without a token (confirmed in practice, see results of phase B). The content is not secret. | Assumption, confirmed in practice |
+| App client ID | Hard-coded in the shared file (`Iv23li50gy9aPrpDllkM`) | Public and the same for all repos. The user did not want a variable per repo. | Assumption |
+| Skill | One generic skill with per-stack references | Several skills per ecosystem break in polyglot repos (Maven drives npm). | Assumption |
+| Order | Nuxt repo first (Node only), `spring-boot-vuejs` last | User: Maven + npm is a "complexity hammer". | **confirmed** |
+| First consumer | `microservice-ui-nuxt-js` (Node only) | Smallest case without Java. The real regression test can run there too, there are red Renovate PRs. | **confirmed 2026-12-11** |
+| Tutorial repo | `github-agentic-workflows` stays **unchanged** as "how do I do this in a single repo" (workflow, skill and lock file stay as they are) | Shows the solution without abstraction. The Maven setup only serves as a template for the new repo. | **confirmed 2026-12-11** |
+| Evals | Do not carry over into the shared file | The judge only supports Copilot or OpenAI, not Claude or Requesty. They were removed in the tutorial. | **confirmed 2026-12-10** |
+| Lock files and Renovate | Renovate may bump `.lock.yml` (`node-version`, `gh-aw-actions`), no exception via `packageRules` | Whoever sets up once and leaves it does not recompile, so there is no ping-pong. The price: a mixed state of the lock file, an untested Node major is possible. | **confirmed 2026-12-10** |
+| `privileged-checkout` warning | Accepted, checkout stays on the branch name (`workflow_run.head_branch`) | Trigger only for branches `renovate/**` and the bot `renovate[bot]`. Pinning `head_sha` was dropped as too costly. | **confirmed 2026-12-09** |
+| App secret name | `GHAPP_PRIVATE_KEY` instead of `APP_PRIVATE_KEY` | Risk of confusion with other app keys. `GITHUB_` is forbidden as a secret prefix. | **confirmed 2026-12-11** |
+| Automerge | On in general, majors included. Exception via `packageRules` for code `ci` cannot test (`deployment/**`) | The bot should take care of it, there is no time for manual merges across many repos. The gates are `ci` and the agent. | **confirmed 2026-12-11** |
+| Attempt counter | Over earlier comments of `renovate-repair[bot]` on the PR, not over commits. An earlier escalation means `noop` | Renovate rebases on conflicts (for example `package-lock.json`) and drops the agent's commits. The comments stay. | **confirmed 2026-12-11**, effect untested |
+| Mode "review other PRs" (`pull_request: ready_for_review`) | Left out | Has nothing to do with repairing red Renovate PRs, costs an extra trigger per consumer and lengthens the prompt. | Left out, never confirmed explicitly |
 
-Vom Nutzer **abgelehnt/verworfen**: Detailplan für `spring-boot-vuejs` jetzt.
+**Rejected by the user**: a detailed plan for `spring-boot-vuejs` now.
 
-## Belegte Fakten
+## Verified facts
 
-### Java/Maven-Kopplung im aktuellen Setup (Stand Commit `85361e1`)
+### Java/Maven coupling in the original setup (as of commit `85361e1`)
 
-- `.github/skills/maven-dependency-upgrade-review/SKILL.md`: Name, `description` (Trigger `pom.xml`, `mvn package`, "Spring Boot / Maven (Java 21)"), Zeile 12 (`application.properties`, `WebSecurityConfiguration`), Zeile 17 (Repro-Befehl), Zeile 27 (`pom.xml`). Struktur: Checks, Fixing a broken build, GitHub Actions bumps, Escalating, Scope.
-- `.github/workflows/skill-pr-reviewer.md`: `workflow_run.workflows: ["build-publish"]`, `branches: ["renovate/**"]`, Network-Eintrag `java`, `skills:` mit Pfad, Bash `mvn:*` (plus `git log:*`, `git diff:*`), `protected-files.exclude: /pom.xml`, Prompt-Text "Spring Boot 3.5 / Java 21 Maven" und `mvn package`.
-- `.github/workflows/build-publish.yml`: Name `build-publish`, Job `build-and-test` ist Pflicht-Check.
-- Bereits sprachunabhängig: Trigger- und `if:`-Struktur, Concurrency-Schlüssel (Branch + `conclusion`), `engine` mit Requesty und `model-catalog: false`, `checkout` des Fehler-Branches mit `fetch-depth: 0`, `tools.github` (`min-integrity: approved`, `trusted-users: renovate[bot]`), `safe-outputs` (`target: "*"`, `required-author: app/renovate`, `github-token-for-extra-empty-commit: none`, `github-app`), Prompt-Verfahren (PR finden, Patch/Minor/Major, reproduzieren, kleinste Änderung, Tests nie abschwächen, höchstens 2 Versuche über Nicht-Renovate-Commits gezählt, Eskalation per Review-Kommentar, `noop`, nie mergen), `renovate.json` (`gitIgnoredAuthors` mit `367013718+renovate-repair[bot]@users.noreply.github.com`, `rebaseWhen: conflicted`).
-- Per-Repo-Werte heute: App-Client-ID, Secrets `GHAPP_PRIVATE_KEY` und `ANTHROPIC_API_KEY`, Bot-Adresse in `renovate.json`, Build-Workflow-Name, Pflicht-Check-Name, Build-Befehl, Ökosystem-Allowlists.
+- `.github/skills/maven-dependency-upgrade-review/SKILL.md`: name, `description` (trigger `pom.xml`, `mvn package`, "Spring Boot / Maven (Java 21)"), line 12 (`application.properties`, `WebSecurityConfiguration`), line 17 (repro command), line 27 (`pom.xml`). Structure: Checks, Fixing a broken build, GitHub Actions bumps, Escalating, Scope.
+- `.github/workflows/skill-pr-reviewer.md`: `workflow_run.workflows: ["build-publish"]`, `branches: ["renovate/**"]`, network entry `java`, `skills:` with a path, bash `mvn:*` (plus `git log:*`, `git diff:*`), `protected-files.exclude: /pom.xml`, prompt text "Spring Boot 3.5 / Java 21 Maven" and `mvn package`.
+- `.github/workflows/build-publish.yml`: name `build-publish`, job `build-and-test` is the required check.
+- Already language independent: trigger and `if:` structure, concurrency key (branch + `conclusion`), `engine` with Requesty and `model-catalog: false`, `checkout` of the failing branch with `fetch-depth: 0`, `tools.github` (`min-integrity: approved`, `trusted-users: renovate[bot]`), `safe-outputs` (`target: "*"`, `required-author: app/renovate`, `github-token-for-extra-empty-commit: none`, `github-app`), prompt procedure (find the PR, patch/minor/major, reproduce, smallest change, never weaken tests, at most 2 attempts counted over non-Renovate commits, escalation via review comment, `noop`, never merge), `renovate.json` (`gitIgnoredAuthors` with `367013718+renovate-repair[bot]@users.noreply.github.com`, `rebaseWhen: conflicted`).
+- Per-repo values today: app client ID, secrets `GHAPP_PRIVATE_KEY` and `ANTHROPIC_API_KEY`, bot address in `renovate.json`, build workflow name, required check name, build command, ecosystem allowlists.
 
-### gh-aw: Teilen über mehrere Repos (Quelle: Repo `github/gh-aw`, `docs/src/content/docs/`)
+### gh-aw: sharing across several repos (source: repo `github/gh-aw`, `docs/src/content/docs/`)
 
-Nachlesen mit `gh api repos/github/gh-aw/contents/<pfad> --jq .content | base64 -d`.
+Read them with `gh api repos/github/gh-aw/contents/<path> --jq .content | base64 -d`.
 
-- `reference/imports.md`: Remote-Imports `owner/repo/path@ref` (Tag, Branch oder SHA, Cache nach SHA). Shared-Dateien haben kein `on:`. Importierbar sind u. a. `tools`, `network` (vereinigt), `safe-outputs`, `github-app`, `checkout`, `env`, `steps`, Markdown-Body. Parametrisierung per `import-schema` im Shared-File und `uses:`/`with:` im Aufrufer, Ersetzung mit `${{ github.aw.import-inputs.key }}` (Typen u. a. string, array). Grenzen: eine Datei höchstens einmal pro Graph, nur eine Agent-Datei, **`skills:` ist nicht importierbar**, `on:`/`if:`/Concurrency bleiben im Hauptworkflow, Lock-Dateien bleiben pro Repo.
-- `reference/frontmatter.md` ("Frontmatter Skills"): `skills:` akzeptiert Remote `owner/repo/path@ref`; Refs werden beim Kompilieren auf SHAs festgenagelt.
-- `guides/sharing-workflows.md`, `setup/working-with-workflows.mdx`: `gh aw add owner/repo/path@ref`, `source:` im Frontmatter, `gh aw update` mit 3-Way-Merge, 7 Tage Cooldown, Org-Rollout mit `--org/--repos --create-pull-request`.
-- `patterns/central-repo-ops.md`, `reference/cross-repository.md`: Zentraler Worker nur für Schedule/Dispatch mit `target-repo`. Kein Weg für `workflow_run` über Repos hinweg.
-- `reference/templating.md`: Im Body sind `vars.*` und `secrets.*` verboten. Pro-Repo-Werte gehen über `env: X: ${{ vars.X || 'default' }}` im Frontmatter und `${{ env.X }}` im Body. `workflow_run.workflows` ist als Literal zu behandeln.
-- Nicht in der Doku: ob `gh aw update` bei persönlichen Accounts funktioniert, wie viele Remote-Importebenen erlaubt sind, wie man Lock-Datei-Drift bei vielen Repos prüft.
+- `reference/imports.md`: remote imports `owner/repo/path@ref` (tag, branch or SHA, cache by SHA). Shared files have no `on:`. Importable are among others `tools`, `network` (unioned), `safe-outputs`, `github-app`, `checkout`, `env`, `steps`, markdown body. Parameterisation via `import-schema` in the shared file and `uses:`/`with:` in the caller, substitution with `${{ github.aw.import-inputs.key }}` (types among others string, array). Limits: a file at most once per graph, only one agent file, **`skills:` is not importable**, `on:`/`if:`/concurrency stay in the main workflow, lock files stay per repo.
+- `reference/frontmatter.md` ("Frontmatter Skills"): `skills:` accepts remote `owner/repo/path@ref`; refs are pinned to SHAs at compile time.
+- `guides/sharing-workflows.md`, `setup/working-with-workflows.mdx`: `gh aw add owner/repo/path@ref`, `source:` in the frontmatter, `gh aw update` with a 3-way merge, 7 days cooldown, org rollout with `--org/--repos --create-pull-request`.
+- `patterns/central-repo-ops.md`, `reference/cross-repository.md`: a central worker only for schedule/dispatch with `target-repo`. No way for `workflow_run` across repos.
+- `reference/templating.md`: `vars.*` and `secrets.*` are forbidden in the body. Per-repo values go through `env: X: ${{ vars.X || 'default' }}` in the frontmatter and `${{ env.X }}` in the body. `workflow_run.workflows` has to be treated as a literal.
+- Not in the docs: whether `gh aw update` works for personal accounts, how many levels of remote imports are allowed, how to check lock file drift across many repos.
 
-### Zielrepo `jonashackt/microservice-ui-nuxt-js` (geprüft am 2026-12-10)
+### Target repo `jonashackt/microservice-ui-nuxt-js` (checked on 2026-12-10, before the changes of phase B)
 
-Nachprüfen: `gh repo view jonashackt/microservice-ui-nuxt-js`, `gh api repos/jonashackt/microservice-ui-nuxt-js/contents/.github/workflows`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`.
+Re-check: `gh repo view jonashackt/microservice-ui-nuxt-js`, `gh api repos/jonashackt/microservice-ui-nuxt-js/contents/.github/workflows`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`.
 
-- Default-Branch `main`, öffentlich, aktiv. Nuxt 3.17.7, Vue 3.5.17, `npm` mit `package-lock.json`, Tests `vitest run` (eine Spec `test/Logo.nuxt.spec.ts`), Node 22 in CI. Separates `deployment/` (Pulumi, TypeScript, eigenes `package.json` und Lockfile). Kein `.nvmrc`.
-- **Es gibt keinen reinen CI-Workflow.** Zwei Workflows, beide `on: [push]` (alle Branches): `server-side-rendering-nodejs-container-paketo` (npm install, Test, Build, `pack build ... --publish` nach GHCR als `:latest`) und `static-site-pulumi-aws-s3-deploy` (Test, `nuxt generate`, `pulumi up -y` gegen AWS, benötigt AWS- und Pulumi-Secrets). Beide deployen heute auch von `renovate/**`-Branches.
-- Renovate: `config:base`, `automerge: true`, `automergeType: branch`, Majors ohne Automerge.
-- 10 offene Renovate-PRs (#74 happy-dom 21, #75 nuxt 4, #77 pulumi, #78 awsx 3, #79 vue, #80 buildpacks action, #81 nuxt 3.21.11, #82 @types/node, #83 playwright-core, #84 @pulumi/aws). Bei #84, #81, #80 scheitert nur der Pulumi-Workflow, der Paketo-Workflow ist grün. Bei #83, #82, #79, #78, #77, #75, #74 scheitern beide. Die Ursachen sind **nicht aus den Logs geprüft**.
-- Schlussfolgerung (ungeprüft): Der rote Deploy-Check hält vermutlich auch Renovates Branch-Automerge auf, unabhängig vom Agenten.
+- Default branch `main`, public, active. Nuxt 3.17.7, Vue 3.5.17, `npm` with `package-lock.json`, tests `vitest run` (one spec `test/Logo.nuxt.spec.ts`), Node 22 in CI. Separate `deployment/` (Pulumi, TypeScript, own `package.json` and lock file). No `.nvmrc`.
+- **There was no pure CI workflow.** Two workflows, both `on: [push]` (all branches): `server-side-rendering-nodejs-container-paketo` (npm install, test, build, `pack build ... --publish` to GHCR as `:latest`) and `static-site-pulumi-aws-s3-deploy` (test, `nuxt generate`, `pulumi up -y` against AWS, needs AWS and Pulumi secrets). Both also deployed from `renovate/**` branches.
+- Renovate: `config:base`, `automerge: true`, `automergeType: branch`, majors without automerge.
+- 10 open Renovate PRs at the time (#74 happy-dom 21, #75 nuxt 4, #77 pulumi, #78 awsx 3, #79 vue, #80 buildpacks action, #81 nuxt 3.21.11, #82 @types/node, #83 playwright-core, #84 @pulumi/aws). On #84, #81, #80 only the Pulumi workflow failed, the Paketo workflow was green. On #83, #82, #79, #78, #77, #75, #74 both failed. The causes were **not checked in the logs**.
+- Conclusion (unchecked at the time): the red deploy check probably also held up Renovate's branch automerge, independent of the agent.
 
-### Zielrepo `jonashackt/spring-boot-vuejs` (später)
+### Target repo `jonashackt/spring-boot-vuejs` (last)
 
-Default-Branch `master`. Maven-Multimodul (frontend + backend), Spring Boot 2.7.18, `java.version` 1.8. `frontend-maven-plugin` installiert Node 15.8.0 und ruft npm (Vue CLI 4.5, webpack 4, node-sass 8, Jest/ESLint sehr alt, Nightwatch mit chromedriver). Einziger Workflow `build.yml` (`name: build`, `on: [push]`, 6er-Java-Matrix plus `coverage` mit codecov). Ca. 33 offene PRs (13 Renovate, 2 Dependabot, ca. 12 Snyk), viele rot, vermutlich durch die Basis. Nicht minimal reparierbar: Vue CLI → Vite, ESLint 6 → 9, Jest 30, Spring Boot 2.7 → 3 (kollidiert mit Java-8/11-Matrix).
+Default branch `master`. Maven multi-module (frontend + backend), Spring Boot 2.7.18, `java.version` 1.8. `frontend-maven-plugin` installs Node 15.8.0 and calls npm (Vue CLI 4.5, webpack 4, node-sass 8, very old Jest/ESLint, Nightwatch with chromedriver). Single workflow `build.yml` (`name: build`, `on: [push]`, 6-way Java matrix plus `coverage` with codecov). About 33 open PRs (13 Renovate, 2 Dependabot, about 12 Snyk), many red, probably because of the base. Not repairable minimally: Vue CLI → Vite, ESLint 6 → 9, Jest 30, Spring Boot 2.7 → 3 (collides with the Java 8/11 matrix).
 
 ## Plan
 
-### Phase A: Gemeinsame Teile bauen (nur im Repo `renovate-repair`)
+### Phase A: build the shared parts (only in the repo `renovate-repair`)
 
-`github-agentic-workflows` wird dabei **nicht angefasst**. Die dortigen Dateien (`.github/workflows/skill-pr-reviewer.md`, `.github/skills/maven-dependency-upgrade-review/`) sind nur die Vorlage.
+`github-agentic-workflows` is **not touched** in the process. The files there (`.github/workflows/skill-pr-reviewer.md`, `.github/skills/maven-dependency-upgrade-review/`) are only the template.
 
-- [x] `shared/renovate-repair.md` anlegen (ohne `on:` und ohne `permissions:`, beides bleibt im Konsumenten): Engine (`claude` mit `ANTHROPIC_BASE_URL: https://router.eu.requesty.ai`, `model-catalog: false`), `tools.github` (`toolsets: [repos, issues, pull_requests]`, `min-integrity: approved`, `trusted-users: [renovate[bot]]`), `checkout` (`ref: ${{ github.event.workflow_run.head_branch }}`, `fetch-depth: 0`), `safe-outputs` (`github-app` mit Client-ID und `GHAPP_PRIVATE_KEY`, `push-to-pull-request-branch` mit `target: "*"`, `required-author: app/renovate`, `github-token-for-extra-empty-commit: none`, `protected-files: request-review` mit Ausnahme aus `protected_excludes`, `create-pull-request-review-comment`), Bash-Basis (`git log:*`, `git diff:*`), Network-Basis (`defaults` plus `router.eu.requesty.ai`), Prompt-Verfahren (Vorlage: Prompt von `skill-pr-reviewer.md`, inklusive "pull_request_number mitgeben", jeden Befehl einzeln ausführen). Parameter per `import-schema`: `build_cmd`, `stack`, `app_description`, `protected_excludes` (Array). Prüfen, ob `timeout-minutes` importierbar ist, sonst bleibt es im Konsumenten.
-  - Ergebnis: Engine (`claude`, Requesty, `model-catalog`), `permissions:`, `timeout-minutes`, `on:`, `skills:` sind laut Imports-Doku **nicht importierbar** (von `engine` nur `engine.mcp`) und bleiben im dünnen Workflow. Array-Parameter lassen sich nur als **ganze Liste** einsetzen (`bash: ${{ ...bash_tools }}`), nicht als Eintrag in einer Liste mit festen Einträgen. **Überholt (2026-12-11):** Ein erster Entwurf hatte dafür `shared/renovate-repair-base.md` als verschachtelten Import. Das ist weg: Die Imports-Doku sagt, `tools.bash` und `network.allowed` werden zwischen Import und Hauptworkflow zusammengeführt (Listen verketten bzw. vereinigen). Die Parameter `bash_tools` und `network_ecosystems` entfallen, feste Einträge stehen in der Shared-Datei, der Konsument ergänzt `tools.bash` und `network.allowed` für seinen Build selbst. Nur `protected_excludes` bleibt Parameter (`safe-outputs` wird nicht gemerged, der Hauptworkflow würde den ganzen Typ überschreiben). Die Doku nennt `bash:` ohne `allowed:` als Liste, die Lock-Datei enthält die erwarteten Einträge.
-  - Geprüft im Test-Konsumenten (lokale Imports, jetzt `test/consumer-npm/`): kompiliert ohne Fehler, in der Lock-Datei sind `Bash(npm:*)`, `Bash(node:*)`, `Bash(git log:*)`, `registry.npmjs.org`, `protected_files_path_exclude`, `required_author: app/renovate`, `github-app`, der Prompt mit den eingesetzten Werten und der Skill. Warnungen: `engine.cooldown` und zweimal `privileged-checkout` (bekannt, akzeptiert). Der dünne Workflow braucht einen Markdown-Body, sonst `no markdown content found`.
-- [x] Skill anlegen: `skills/dependency-upgrade-repair/SKILL.md` (generisches Verfahren, aus `maven-dependency-upgrade-review` abgeleitet) plus `references/npm.md` und `references/github-actions.md`. `references/maven.md` aus der Vorlage mitschreiben, aber als **ungetestet** markieren, bis ein Maven-Repo eingebunden ist. Der Agent liest nur die per `stack` genannten Referenzen, Dateierkennung (`pom.xml`, `package.json`) als Rückfall.
-- [x] README des Repos: was es tut, die Architektur aus dem Abschnitt oben (Ablauf und Leitplanken, kurz halten), Onboarding-Checkliste pro Repo (Phase B), Verweis auf das Tutorial `github-agentic-workflows` für Details zu Requesty-Engine, GitHub App und Branch-Protection (dort ausführlich beschrieben, nicht doppeln). Topics setzen (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
-  - Ergebnis: README und Snippet sind aktualisiert. Topics gesetzt am 2026-12-11 (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
-- [x] Test-Konsument `test/consumer-npm/` plus `test/compile.sh` und `.github/workflows/ci.yml` (kompiliert bei jedem Push, prüft die Lock-Datei per grep). Lokal grün. Nicht abgedeckt: Remote-Auflösung (`@v1`). `ci.yml` installiert `gh-aw` ungepinnt, bei Drift der Version den Install pinnen.
-- [x] Tag `v1` gesetzt (Commit `d90547b`), CI grün. Ein Wegwerf-Test am 2026-12-11 (nicht im Repo behalten, zu aufwendig) bestätigte: Remote-Import und Remote-Skill aus dem öffentlichen Repo lösen ohne Token auf, der Skill wird auf eine SHA gepinnt. Nicht geprüft: Laufzeit im Konsumenten.
+- [x] Create `shared/renovate-repair.md` (without `on:` and `permissions:`, both stay in the consumer): engine (`claude` with `ANTHROPIC_BASE_URL: https://router.eu.requesty.ai`, `model-catalog: false`), `tools.github` (`toolsets: [repos, issues, pull_requests]`, `min-integrity: approved`, `trusted-users: [renovate[bot]]`), `checkout` (`ref: ${{ github.event.workflow_run.head_branch }}`, `fetch-depth: 0`), `safe-outputs` (`github-app` with client ID and `GHAPP_PRIVATE_KEY`, `push-to-pull-request-branch` with `target: "*"`, `required-author: app/renovate`, `github-token-for-extra-empty-commit: none`, `protected-files: request-review` with the exception from `protected_excludes`, `create-pull-request-review-comment`), bash base (`git log:*`, `git diff:*`), network base (`defaults` plus `router.eu.requesty.ai`), prompt procedure (template: the prompt of `skill-pr-reviewer.md`, including "pass pull_request_number", run every command on its own). Parameters via `import-schema`: `build_cmd`, `stack`, `app_description`, `protected_excludes` (array). Check whether `timeout-minutes` is importable, otherwise it stays in the consumer.
+  - Result: engine (`claude`, Requesty, `model-catalog`), `permissions:`, `timeout-minutes`, `on:`, `skills:` are according to the imports docs **not importable** (of `engine` only `engine.mcp`) and stay in the thin workflow. Array parameters can only be substituted as a **whole list** (`bash: ${{ ...bash_tools }}`), not as an entry in a list with fixed entries. **Superseded (2026-12-11):** a first draft used `shared/renovate-repair-base.md` as a nested import for this. That is gone: the imports docs say `tools.bash` and `network.allowed` are merged between import and main workflow (lists are concatenated or unioned). The parameters `bash_tools` and `network_ecosystems` are dropped, fixed entries live in the shared file, the consumer adds `tools.bash` and `network.allowed` for its build itself. Only `protected_excludes` stays a parameter (`safe-outputs` is not merged, the main workflow would override the whole type). The docs list `bash:` without `allowed:` as a list, the lock file contains the expected entries.
+  - Checked in the test consumer (local imports, now `test/consumer-npm/`): compiles without errors, the lock file contains `Bash(npm:*)`, `Bash(node:*)`, `Bash(git log:*)`, `registry.npmjs.org`, `protected_files_path_exclude`, `required_author: app/renovate`, `github-app`, the prompt with the substituted values and the skill. Warnings: `engine.cooldown` and `privileged-checkout` twice (known, accepted). The thin workflow needs a markdown body, otherwise `no markdown content found`.
+- [x] Create the skill: `skills/dependency-upgrade-repair/SKILL.md` (generic procedure, derived from `maven-dependency-upgrade-review`) plus `references/npm.md` and `references/github-actions.md`. Write `references/maven.md` from the template too, but mark it **untested** until a Maven repo is onboarded. The agent only reads the references named by `stack`, file detection (`pom.xml`, `package.json`) as a fallback.
+- [x] README of the repo: what it does, the architecture from the section above (flow and guardrails, keep it short), onboarding checklist per repo (phase B), pointer to the tutorial `github-agentic-workflows` for details on the Requesty engine, GitHub App and branch protection (described there in detail, do not duplicate). Set topics (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
+  - Result: README and snippet are updated. Topics set on 2026-12-11 (`github-agentic-workflows`, `gh-aw`, `renovate`, `dependency-updates`).
+- [x] Test consumer `test/consumer-npm/` plus `test/compile.sh` and `.github/workflows/ci.yml` (compiles on every push, checks the lock file with grep). Green locally. Not covered: remote resolution (`@v1`). `ci.yml` installs `gh-aw` unpinned, pin the install if the version drifts.
+- [x] Tag `v1` set (commit `d90547b`), CI green. A throwaway test on 2026-12-11 (not kept in the repo, too costly) confirmed: remote import and remote skill from the public repo resolve without a token, the skill is pinned to a SHA. Not checked at the time: runtime in the consumer (done later, see results of phase B).
 
-### Phase B: `microservice-ui-nuxt-js` einbinden
+### Phase B: onboard `microservice-ui-nuxt-js`
 
-Zuerst im Zielrepo, ohne Agent:
-- [x] Neuer Workflow `ci.yml` (`name: ci`): `npm install`, `npm run test`, `npm run build`, ohne Secrets und ohne Deploy.
-- [x] Beide Deploy-Workflows auf `branches: [main]` beschränken.
-- [x] Branch-Protection: Pflicht-Check `ci` (Ruleset mit Pull-Request-Pflicht, `automergeType` ist deshalb `"pr"`). **Achtung:** Das Nuxt-Repo nutzt `automergeType: "branch"`, Renovate pusht dort direkt auf `main`. Verlangt ein Ruleset "Require a pull request before merging" (wie im Tutorial), kann es das nicht mehr (nicht getestet, übliche GitHub-Logik). Dann in `renovate.json` auf `automergeType: "pr"` umstellen.
+First in the target repo, without the agent:
+- [x] New workflow `ci.yml` (`name: ci`): `npm install`, `npm run test`, `npm run build`, without secrets and without deploy.
+- [x] Restrict both deploy workflows to `branches: [main]`.
+- [x] Branch protection: required check `ci` (ruleset requiring a pull request, so `automergeType` is `"pr"`). The repo had used `automergeType: "branch"`: Renovate pushed straight to `main`, which a ruleset "Require a pull request before merging" blocks (usual GitHub logic, not tested separately).
 
-Dann:
-- [x] Dünner Workflow `.github/workflows/renovate-repair.md` im Zielrepo, Vorlage ist `skill-pr-reviewer.md` aus dem Tutorial. Enthält nur, was sich nicht importieren lässt: `on:` mit **`bots: ["renovate[bot]"]`** (ohne das scheitert die Rollenprüfung, `renovate[bot]` hat im Repo die Berechtigung `none`, und der Agent-Job wird übersprungen), `workflow_run.workflows: ["ci"]` und `branches: ["renovate/**"]`, `if:` (nur bei `failure`), `concurrency` (Schlüssel aus Branch + `conclusion`), **`permissions:`** (`contents`, `issues`, `pull-requests`, `actions` jeweils `read`, laut Doku werden Berechtigungen aus Imports nur geprüft, nicht übernommen), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` und `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` mit `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `protected_excludes: [/package.json, /package-lock.json]`. Zusätzlich im dünnen Workflow selbst `network.allowed: [node]` und `tools.bash: [npm:*, node:*]` (werden mit den festen Einträgen der Shared-Datei zusammengeführt, es sind keine Parameter). Lauffähige Vorlage: `test/consumer-npm/renovate-repair.md` in diesem Repo. Danach `gh aw compile --approve` (neue Secrets lösen sonst die Sicherheitsabfrage aus).
-- [x] Secrets setzen: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` (das ist ein **Requesty-Schlüssel**, siehe Tutorial-README, Abschnitt zu `ANTHROPIC_AUTH_TOKEN` gegen `ANTHROPIC_API_KEY`) und `GHAPP_PRIVATE_KEY` (der Schlüssel ist nur bei der Erstellung der App verfügbar, notfalls neuen Schlüssel erzeugen).
-- [x] App `renovate-repair` auf das Repo erweitern (nur manuell in der UI möglich).
-- [x] `renovate.json` im Zielrepo: `gitIgnoredAuthors`, `rebaseWhen: "conflicted"`, `config:base` → `config:recommended`.
-- [x] Erwarteter Agent-Umfang festhalten (Praxis weicht ab, siehe Ergebnisse): nicht anfassen sollen Majors wie Nuxt 3 → 4 und `@pulumi/awsx` 3, nie Workflows. Der Agent eskaliert dann per Review-Kommentar.
+Then:
+- [x] Thin workflow `.github/workflows/renovate-repair.md` in the target repo, template is `skill-pr-reviewer.md` from the tutorial. Contains only what cannot be imported: `on:` with **`bots: ["renovate[bot]"]`** (without it the role check fails, `renovate[bot]` has permission `none` in the repo, and the agent job is skipped), `workflow_run.workflows: ["ci"]` and `branches: ["renovate/**"]`, `if:` (only on `failure`), `concurrency` (key from branch + `conclusion`), **`permissions:`** (`contents`, `issues`, `pull-requests`, `actions` each `read`, according to the docs permissions from imports are only checked, not adopted), `skills: - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1` and `imports: - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1` with `stack: npm`, `build_cmd: npm install && npm run test && npm run build`, `protected_excludes: [/package.json, /package-lock.json]`. Additionally in the thin workflow itself `network.allowed: [node]` and `tools.bash: [npm:*, node:*]` (merged with the fixed entries of the shared file, they are not parameters). Runnable template: `test/consumer-npm/renovate-repair.md` in this repo. Then `gh aw compile --approve` (new secrets trigger the security prompt otherwise).
+- [x] Set secrets: `gh secret set ANTHROPIC_API_KEY -R jonashackt/microservice-ui-nuxt-js` (this is a **Requesty key**, see the tutorial README, section on `ANTHROPIC_AUTH_TOKEN` versus `ANTHROPIC_API_KEY`) and `GHAPP_PRIVATE_KEY` (the key is only available when the app is created, generate a new key if necessary).
+- [x] Extend the app `renovate-repair` to the repo (only possible manually in the UI).
+- [x] `renovate.json` in the target repo: `gitIgnoredAuthors`, `rebaseWhen: "conflicted"`, `config:base` → `config:recommended`.
+- [x] Record the expected agent scope (practice differs, see results): it should not touch majors like Nuxt 3 → 4 and `@pulumi/awsx` 3, never workflows. The agent then escalates via a review comment.
 
-### Ergebnisse Phase B (2026-12-11)
+### Results of phase B (2026-12-11 to 2026-12-13)
 
-- **PR #74 (happy-dom 21):** `ci` rot, Agent hob `@nuxt/test-utils` auf 3.23.0 und erzeugte die Lockfile neu, `ci` grün. Rund 66 AIC.
-- **PR #75 (Nuxt 4):** Der Agent eskalierte nicht, sondern hob `nuxt` 4, `@nuxt/test-utils` 4.5.0 und `vitest` 5 an, `ci` grün. Rund 364 AIC, Agent-Job 14:15 Minuten bei 15 Minuten Timeout, gesamter Lauf rund 17 Minuten. Das ist mehr als die Leitplanke "keine Migrationen" erwarten lässt.
-- **Schleife:** #75 war `CONFLICTING`, Renovate rebasete den Branch und der Fix-Commit war weg. `ci` wurde wieder rot und ein zweiter Agent-Lauf startete (von Hand abgebrochen). Ursache: Der Zähler zählte Commits. Behoben durch den Zähler über Kommentare, im Repo noch nicht mit einem echten Rebase getestet. Der Lauf kostet ohne Begrenzung nur die tägliche AIC-Schranke (5000) als Bremse.
-- **Deploy-Workflows nur auf `main`:** Renovate mergte danach Pulumi-Updates (#84) allein auf grünes `ci`. Gegenmaßnahme im Nuxt-Repo: `tsc --noEmit -p deployment` in `ci` (fängt Typbrüche, keine AWS-Laufzeitfehler) und `packageRules` mit `automerge: false` für `deployment/**`.
-- **Unabhängig vom Agenten:** Der Pulumi-Deploy auf `main` ist rot (`PutBucketAcl ... MissingSecurityHeader` bei `aws.s3.BucketAclV2`, vermutlich AWS-seitig, nicht verifiziert). Außerdem meldet Renovate bei #74 und #75 `Artifact update failure` (`EALLOWREMOTE` beim Lockfile-Update).
-- **Zweiter Lauf auf #75 nach dem Rebase (mit Kommentar-Zähler):** Der Agent las die Kommentare, reproduzierte den Build und patchte `node_modules/vitest`, um einen Fehler auszugeben. Nach rund 10 Minuten endete er ohne Push, Kommentar und `noop` (`success`, keine Spur im PR). Der Zähler war damit nur teilweise geprüft (keine Schleife, aber auch keine sichtbare Entscheidung). Gegenmaßnahme: Prompt verlangt immer genau ein Ergebnis, ein Zeitlimit von etwa 8 Minuten bis zur Eskalation und verbietet Änderungen unter `node_modules/`.
-- **Dritter Lauf auf #75 (nach #92):** Der Agent schrieb nach rund 5 Minuten eine saubere Eskalation (`@nuxt/test-utils` 3.23.0 unterstützt Nuxt 4 nicht, `package.json:19`). Sie kam aber nie im PR an: `Target is "triggering" but not running in pull request context, skipping review comment creation`. `create-pull-request-review-comment` brauchte wie der Push `target: "*"`, weil es bei `workflow_run` keinen auslösenden PR gibt. Behoben in der Shared-Datei. Der zweite Lauf (16:28) endete vermutlich aus demselben Grund spurlos, das ist nicht geprüft. Da der Kommentar fehlte, kann auch der Zähler (Eskalation = `noop`) in diesen Läufen nicht gegriffen haben.
-- **Vierter Lauf auf #75 (`48856072457`):** Der Agent meldete `report_incomplete` (gh-aw legte Issue #99 an, `conclusion`-Job rot, rund 45 AIC): 2 von 3 PR-Kommentaren seien "hidden by integrity policy". Das waren die eigenen Kommentare von `renovate-repair[bot]`. Ursache: `tools.github.min-integrity: approved` blendet sie aus, weil nur `renovate[bot]` in `trusted-users` stand. Der Kommentar-Zähler konnte dadurch nicht zuverlässig funktionieren. Behoben mit `renovate-repair[bot]` in `trusted-users`. Zuvor war ein Lauf (`48835749757`) durchgekommen, mit zwei `integrity_filter`-Treffern im Audit. Wirkung ungetestet.
-- **Erste Eskalation im PR (#110, TypeScript 7, 2026-12-13):** Der Agent lief, prüfte selbst die Registry und schrieb einen Inline-Kommentar an `deployment/package.json:6`: `@pulumi/pulumi@3.280.0` verlangt `typescript < 7`, es gibt keine kompatible Version. Der PR blieb rot. Damit ist `target: "*"` für Kommentare belegt.
-- **#75 (Nuxt 4) Ausgang:** Renovate mergte ihn am 2026-12-13 selbst, nachdem `ci` nach Nachbar-Updates grün war. Die Fixes des Agenten (zwei Läufe, zusammen rund 490 AIC) wurden durch Rebases verworfen. Der Zähler über Kommentare hat nie gegriffen, weil die Kommentare bis zum Fix von `trusted-users` ausgeblendet waren, ein Test über einen echten späteren Rebase steht aus.
-- **Neu kompilieren:** Das passiert bisher nur von Hand (lokal, per PR im Konsumenten). Ein neues `v1` erreicht ein Repo erst nach `gh aw compile --approve`. Es gibt keinen Drift-Check.
-- **Remote-Auflösung:** `@v1` für Import und Skill lösen sich im Konsumenten auf (Kompilieren ok, Laufzeit ok).
-- `rebaseWhen: "conflicted"` verhindert nur Rebases wegen "behind", nicht bei echten Konflikten.
+- **PR #74 (happy-dom 21):** `ci` red, the agent raised `@nuxt/test-utils` to 3.23.0 and regenerated the lock file, `ci` green. About 66 AIC.
+- **PR #75 (Nuxt 4):** the agent did not escalate but raised `nuxt` 4, `@nuxt/test-utils` 4.5.0 and `vitest` 5, `ci` green. About 364 AIC, agent job 14:15 minutes at a 15 minute timeout, whole run about 17 minutes. That is more than the guardrail "no migrations" suggests.
+- **Loop:** #75 was `CONFLICTING`, Renovate rebased the branch and the fix commit was gone. `ci` turned red again and a second agent run started (cancelled by hand). Cause: the counter counted commits. Fixed by the counter over comments, not yet tested against a real rebase. Without a limit the only brake is the daily AIC cap (5000).
+- **Deploy workflows only on `main`:** Renovate then merged Pulumi updates (#84) on a green `ci` alone. Countermeasure in the Nuxt repo: `tsc --noEmit` in `deployment/` in `ci` (catches type breaks, not AWS runtime errors) and `packageRules` with `automerge: false` for `deployment/**`. The first version of the typecheck used the root project's TypeScript, which vanished with the Nuxt 4 / Vitest 4 update, so `deployment/` now has its own `typescript` devDependency.
+- **Independent of the agent:** the Pulumi deploy on `main` is red (`PutBucketAcl ... MissingSecurityHeader` at `aws.s3.BucketAclV2`, probably on the AWS side, not verified). Renovate also reports `Artifact update failure` (`EALLOWREMOTE` during the lock file update) on #74 and #75.
+- **Second run on #75 after the rebase (with the comment counter):** the agent read the comments, reproduced the build and patched `node_modules/vitest` to print an error. After about 10 minutes it ended without a push, a comment or `noop` (`success`, no trace in the PR). The counter was only partly tested (no loop, but no visible decision either). Countermeasure: the prompt demands exactly one outcome, a time limit of about 8 minutes before escalating, and forbids changes under `node_modules/`.
+- **Third run on #75 (after #92):** after about 5 minutes the agent wrote a clean escalation (`@nuxt/test-utils` 3.23.0 does not support Nuxt 4, `package.json:19`). It never reached the PR: `Target is "triggering" but not running in pull request context, skipping review comment creation`. `create-pull-request-review-comment` needed `target: "*"` like the push, because `workflow_run` has no triggering PR. Fixed in the shared file. The second run (16:28) probably ended without a trace for the same reason, not verified. Since the comment was missing, the counter (escalation = `noop`) cannot have worked in these runs either.
+- **Fourth run on #75 (`48856072457`):** the agent reported `report_incomplete` (gh-aw opened issue #99, `conclusion` job red, about 45 AIC): 2 of 3 PR comments were "hidden by integrity policy". Those were the own comments of `renovate-repair[bot]`. Cause: `tools.github.min-integrity: approved` hides them, because only `renovate[bot]` was in `trusted-users`. The comment counter could not work reliably because of that. Fixed with `renovate-repair[bot]` in `trusted-users`. A run before it (`48835749757`) had gone through, with two `integrity_filter` hits in the audit. Effect untested.
+- **First escalation in a PR (#110, TypeScript 7, 2026-12-13):** the agent ran, checked the registry itself and wrote an inline comment on `deployment/package.json:6`: `@pulumi/pulumi@3.280.0` requires `typescript < 7`, there is no compatible version. The PR stayed red. That proves `target: "*"` for comments.
+- **#75 (Nuxt 4) outcome:** Renovate merged it by itself on 2026-12-13, after `ci` turned green following neighbouring updates. The agent's fixes (two runs, about 490 AIC together) were discarded by rebases. The counter over comments never took effect, because the comments were hidden until the `trusted-users` fix. A test across a real later rebase is still missing.
+- **Recompiling:** so far this only happens by hand (locally, via a PR in the consumer). A new `v1` only reaches a repo after `gh aw compile --approve`. There is no drift check.
+- **Remote resolution:** `@v1` for import and skill resolve in the consumer (compile ok, runtime ok).
+- `rebaseWhen: "conflicted"` only prevents rebases because of "behind", not on real conflicts.
 
-### Phase B2: `microservice-api-spring-boot` einbinden (zweites Repo, Stack `maven`)
+### Phase B2: onboard `microservice-api-spring-boot` (second repo, stack `maven`)
 
-Reihenfolge der weiteren Repos (Nutzer, 2026-12-16): zuerst `jonashackt/microservice-api-spring-boot` (Basis des Tutorials `github-agentic-workflows`, daraus wurde der Workflow entwickelt), danach nach Wahl `jonashackt/spring-boot-openapi-kong` und `jonashackt/spring-rabbitmq-messaging-microservices`. `spring-boot-vuejs` kommt ganz nach hinten (Phase C).
+Order of the further repos (user, 2026-12-16): first `jonashackt/microservice-api-spring-boot` (the basis of the tutorial `github-agentic-workflows`, the workflow was developed from it), then, at his choice, `jonashackt/spring-boot-openapi-kong` and `jonashackt/spring-rabbitmq-messaging-microservices`. `spring-boot-vuejs` comes last (phase C).
 
-Befund vom 2026-12-16 (nachprüfen: `gh api repos/jonashackt/microservice-api-spring-boot/contents/.github/workflows`, `gh pr list -R jonashackt/microservice-api-spring-boot`, `gh api repos/jonashackt/microservice-api-spring-boot/rulesets`):
-- Default-Branch `main`, öffentlich. Workflows: `build-publish.yml` (`on: [push]`, Jobs `build-and-test` mit JDK 21 und `mvn package --batch-mode --no-transfer-progress`, danach `publish-to-gh-container-registry` mit Paketo `pack build ... --publish` nach `ghcr.io/...:latest`), `deploy-manual.yml` und `undeploy-manual.yml` (nur `workflow_dispatch`, Pulumi gegen AWS Fargate). Dazu `deployment/` (Pulumi, Node 24) und `pom.xml`.
-- **Verstoß gegen die Voraussetzung:** Der Publish-Job läuft auf jedem Push, also auch auf `renovate/**`. Er war bei sieben offenen Renovate-PRs `pass`, jeder Renovate-Branch überschreibt damit heute `:latest`.
-- `main` ist **nicht geschützt** (keine Rulesets, `protected: false`).
-- `renovate.json`: `config:base`, `automergeType: "branch"`, `major.automerge: false` (alter Stand, wie vorher im Nuxt-Repo).
-- 10 offene Renovate-PRs (#103, #102, #101, #99, #98, #97, #96, #95, #91, #82). Rot bei `build-and-test`: **#95** (`actions/checkout` v7, Actions-Änderung, muss eskaliert werden), **#91** (Spring Boot 4, Migration, wohl eskalieren) und **#103** (`java-jdk` 21.0.13+100000002, Ursache offen). Die übrigen sind grün.
+Finding of 2026-12-16 (re-check: `gh api repos/jonashackt/microservice-api-spring-boot/contents/.github/workflows`, `gh pr list -R jonashackt/microservice-api-spring-boot`, `gh api repos/jonashackt/microservice-api-spring-boot/rulesets`):
+- Default branch `main`, public. Workflows: `build-publish.yml` (`on: [push]`, jobs `build-and-test` with JDK 21 and `mvn package --batch-mode --no-transfer-progress`, then `publish-to-gh-container-registry` with Paketo `pack build ... --publish` to `ghcr.io/...:latest`), `deploy-manual.yml` and `undeploy-manual.yml` (only `workflow_dispatch`, Pulumi against AWS Fargate). Plus `deployment/` (Pulumi, Node 24) and `pom.xml`.
+- **Violation of the prerequisite:** the publish job runs on every push, so also on `renovate/**`. It was `pass` on seven open Renovate PRs, so every Renovate branch overwrites `:latest` today.
+- `main` is **not protected** (no rulesets, `protected: false`).
+- `renovate.json`: `config:base`, `automergeType: "branch"`, `major.automerge: false` (old state, like the Nuxt repo before).
+- 10 open Renovate PRs (#103, #102, #101, #99, #98, #97, #96, #95, #91, #82). Red at `build-and-test`: **#95** (`actions/checkout` v7, a GitHub Actions change, has to be escalated), **#91** (Spring Boot 4, a migration, probably escalate) and **#103** (`java-jdk` 21.0.13+100000002, cause open). The others are green.
 
-Entscheidung offen (Empfehlung zuerst): Wie wird der Publish-Job von den Branches getrennt? (a) `if: github.ref == 'refs/heads/main'` am Publish-Job, Workflow `build-publish` und Check `build-and-test` bleiben, wie im Tutorial (kleinste Änderung). (b) Neuer `ci`-Workflow wie im Nuxt-Repo, Publish nur auf `main` (einheitlicher, größerer Umbau).
+Decision open (recommendation first): how is the publish job separated from the branches? (a) `if: github.ref == 'refs/heads/main'` on the publish job, workflow `build-publish` and check `build-and-test` stay, as in the tutorial (smallest change). (b) A new `ci` workflow as in the Nuxt repo, publish only on `main` (more uniform, bigger change).
 
-Aufgaben (Variante a, Nutzer erledigt Credentials und UI selbst):
-- [ ] Publish-Job auf `main` beschränken.
-- [ ] Ruleset für `main`: Pflicht-Check `build-and-test`, Pull-Request-Pflicht (UI).
-- [ ] `renovate.json`: `config:recommended`, `automerge: true`, `automergeType: "pr"`, `rebaseWhen: "conflicted"`, `gitIgnoredAuthors` (`367013718+renovate-repair[bot]@users.noreply.github.com`), `major`-Regel entfernen, `packageRules` mit `matchFileNames: ["deployment/**"]` und `automerge: false`.
-- [ ] Optional: `tsc --noEmit` für `deployment/` wie im Nuxt-Repo (dafür `typescript` als devDependency in `deployment/`).
-- [ ] Dünner Workflow `.github/workflows/renovate-repair.md`: `workflow_run.workflows: ["build-publish"]`, `stack: maven`, `build_cmd: mvn package --batch-mode --no-transfer-progress`, `app_description` nach `pom.xml` (Spring Boot-Version prüfen), `network.allowed: [java]`, `tools.bash: ["mvn:*"]`, `protected_excludes: ["/pom.xml"]`. Danach `gh aw compile --approve`.
-- [ ] Secrets `GHAPP_PRIVATE_KEY` und `ANTHROPIC_API_KEY` setzen, App `renovate-repair` auf das Repo erweitern (Nutzer).
-- [ ] Test an den roten PRs #95, #91, #103. Erwartet: #95 und #91 Eskalation per Inline-Kommentar, #103 Fix oder Eskalation.
-- [ ] `skills/dependency-upgrade-repair/references/maven.md` nach den ersten echten Läufen korrigieren und das Wort "untested" entfernen oder präzisieren.
+Tasks (variant a, the user does credentials and UI himself):
+- [ ] Restrict the publish job to `main`.
+- [ ] Ruleset for `main`: required check `build-and-test`, pull request required (UI).
+- [ ] `renovate.json`: `config:recommended`, `automerge: true`, `automergeType: "pr"`, `rebaseWhen: "conflicted"`, `gitIgnoredAuthors` (`367013718+renovate-repair[bot]@users.noreply.github.com`), remove the `major` rule, `packageRules` with `matchFileNames: ["deployment/**"]` and `automerge: false`.
+- [ ] Optional: `tsc --noEmit` for `deployment/` as in the Nuxt repo (needs `typescript` as devDependency in `deployment/`).
+- [ ] Thin workflow `.github/workflows/renovate-repair.md`: `workflow_run.workflows: ["build-publish"]`, `stack: maven`, `build_cmd: mvn package --batch-mode --no-transfer-progress`, `app_description` according to `pom.xml` (check the Spring Boot version), `network.allowed: [java]`, `tools.bash: ["mvn:*"]`, `protected_excludes: ["/pom.xml"]`. Then `gh aw compile --approve`.
+- [ ] Set the secrets `GHAPP_PRIVATE_KEY` and `ANTHROPIC_API_KEY`, extend the app `renovate-repair` to the repo (user).
+- [ ] Test on the red PRs #95, #91, #103. Expected: #95 and #91 escalation as an inline comment, #103 fix or escalation.
+- [ ] Correct `skills/dependency-upgrade-repair/references/maven.md` after the first real runs and remove or refine the word "untested".
 
-### Option, offen: Onboarding-Anleitung für einen Agenten
+### Option, open: onboarding guide for an agent
 
-Ziel: Eine frische Claude-Session in einem fremden Repo soll vorschlagen und umsetzen können, was in diesem Plan für Nuxt und `microservice-api-spring-boot` von Hand erarbeitet wurde. Bewertung der Wege (Empfehlung: Doku als einzige Quelle, ein Satz in der README als Einstieg, später optional ein dünner Skill):
-- **`docs/onboarding.md` (für Agent und Mensch), erreichbar per Raw-URL am Tag `v1`:** eine Quelle, kein Install, funktioniert mit jedem Agenten, versioniert über den Tag. Empfohlen.
-- **Ein Satz in der README** ("Fetch <Raw-URL> and onboard this repo"): Einstieg ohne Setup, nur ein Prompt zum Einfügen.
-- **Skill** (`/onboard-renovate-repair`, ausgeliefert als Plugin oder ins `~/.claude/skills`): löst automatisch aus, bequem für den Nutzer mit vielen Repos. Pflegeaufwand und Installation pro Rechner, deshalb nur als dünner Zeiger auf die Doku.
-- **`AGENTS.md`/`CLAUDE.md` im Konsumenten:** nicht empfohlen, dauerhaftes Rauschen für eine einmalige Aufgabe, driftet.
-- **`AGENTS.md`/`CLAUDE.md` in diesem Repo:** hilft nur bei der Arbeit an `renovate-repair` selbst, eine frische Session im Konsumenten liest es nicht.
-Stand 2026-12-16: `docs/onboarding.md` geschrieben, die README verweist per Raw-URL am Branch `main` darauf (nicht am Tag `v1`, der Tag enthält die Datei nicht, solange er nicht versetzt wird). Der Abnahmetest unten steht aus. Skill bleibt optional und offen.
-Abnahmetest: Eine frische Session ohne Kontext in `microservice-api-spring-boot` muss die vier Befunde oben finden (Publish auf jedem Push, ungeschützter `main`, alter `renovate.json`, rote PRs #95/#91/#103) und die Aufgabenliste von Phase B2 vorschlagen, ohne zu committen und ohne Credentials anzufassen.
+Goal: a fresh Claude session in a foreign repo should be able to propose and carry out what this plan worked out by hand for Nuxt and `microservice-api-spring-boot`. Assessment of the ways (recommendation: the doc as the single source, one sentence in the README as the entry point, optionally a thin skill later):
+- **`docs/onboarding.md` (for agent and human), reachable via raw URL at the tag `v1`:** one source, no install, works with any agent, versioned via the tag. Recommended.
+- **One sentence in the README** ("Fetch <raw URL> and onboard this repo"): entry without setup, just a prompt to paste.
+- **Skill** (`/onboard-renovate-repair`, delivered as a plugin or into `~/.claude/skills`): triggers automatically, convenient for the user with many repos. Maintenance effort and an install per machine, so only as a thin pointer to the doc.
+- **`AGENTS.md`/`CLAUDE.md` in the consumer:** not recommended, permanent noise for a one-off task, drifts.
+- **`AGENTS.md`/`CLAUDE.md` in this repo:** only helps when working on `renovate-repair` itself, a fresh session in the consumer does not read it.
 
-### Phase C: später
+As of 2026-12-16: `docs/onboarding.md` is written, the README links to it via raw URL on the branch `main` (not the tag `v1`, the tag does not contain the file as long as it is not moved). The acceptance test below is still pending. The skill stays optional and open.
 
-`spring-boot-vuejs` (Stack `maven,npm`) bewusst ganz nach hinten, erst Basis und Backlog klären. Davor kommen die Repos aus Phase B2.
+Acceptance test: a fresh session without context in `microservice-api-spring-boot` must find the four findings above (publish on every push, unprotected `main`, old `renovate.json`, red PRs #95/#91/#103) and propose the task list of phase B2, without committing and without touching credentials.
 
-## Verifikation
+### Phase C: later
 
-1. Phase A: Das Tutorial-Repo bleibt unverändert, einen Vorher/Nachher-Vergleich gibt es nicht. Stattdessen muss `gh aw compile` im Konsumenten fehlerfrei durchlaufen, und die Lock-Datei muss die erwarteten Teile enthalten (Safe-Outputs mit `required-author: app/renovate`, `github-app`, Bash-Allowlist aus den Parametern). Ein echter Test braucht einen **roten Renovate-PR** (`required-author` verhindert Tests mit eigenen Branches), und den gibt es im Nuxt-Repo.
-2. Phase B: Rebase-Checkbox auf einem roten PR setzen (z. B. #83 oder #82). Erwartet: `ci` rot → Reviewer-Run → Fix von `renovate-repair[bot]` → `ci` grün → Renovate mergt.
-3. Nach Änderung der Shared-Datei: `gh aw update` im Zielrepo testen.
+`spring-boot-vuejs` (stack `maven,npm`) deliberately comes last, clarify base and backlog first. The repos from phase B2 come before it.
 
-## Offene Punkte
+## Verification
 
-- [x] Funktionieren Remote-Imports mit Array-Parametern und Remote-`skills:` bei einem persönlichen Account (Kompilieren und Laufzeit)? Ja, siehe Ergebnisse Phase B. Rückfall: feste Profile (`maven`, `npm`) als getrennte Import-Dateien.
-- [ ] Funktioniert `gh aw update` für Repos eines persönlichen Accounts?
-- [ ] Gibt es ein Limit für Agent-Läufe pro Tag in gh-aw? Sonst weckt jeder rote PR einen Lauf. Bekannt ist nur die tägliche AIC-Schranke (5000 laut Logs).
-- [ ] Sind `package.json` und `package-lock.json` in `protected_excludes` vertretbar? Lockfile-Änderungen sind sensibler als `pom.xml`.
-- [x] Ursache der roten Nuxt-PRs: Renovate scheiterte beim Lockfile-Update (`EALLOWREMOTE`), dazu Peer-Konflikte (happy-dom 21, Nuxt 4, TypeScript 7) und der rote Pulumi-Deploy (AWS-ACL-Fehler, ungeklärt, unabhängig vom Agenten).
-- [ ] Bestätigung der übrigen Annahmen in der Entscheidungstabelle (Architektur, Client-ID in der Shared-Datei, ein generischer Skill, Sichtbarkeit öffentlich).
-- [x] (Ja, siehe Ergebnisse Phase B) Lösen sich Remote-Imports und Remote-Skills aus einem **öffentlichen** Repo ohne Token auf, sowohl beim Kompilieren als auch zur Laufzeit im Konsumenten? Das ist die erste Prüfung nach dem Tag `v1`.
-- [ ] Reichen `npm:*` und `node:*` als Bash-Allowlist, oder braucht der Build `npx`?
-- [x] (weggelassen) Modus "andere PRs reviewen" (`pull_request: ready_for_review`) weglassen? Empfehlung ja, siehe Entscheidungstabelle.
-- [x] (beides bleibt im dünnen Workflow, so läuft es) Sind `permissions:` und `timeout-minutes` wirklich nicht importierbar? Die Doku sagt es für `permissions` (nur geprüft), für `timeout-minutes` habe ich nichts gefunden. Beim ersten Kompilieren prüfen.
-- [x] (erledigt, `automergeType` ist `"pr"`) Legt Renovate bei `automergeType: "branch"` einen PR an, sobald der Branch rot ist? Der Agent findet den PR über den Branch-Namen und braucht ihn. Am roten PR #83 oder #82 im Nuxt-Repo beobachten.
+1. Phase A: the tutorial repo stays unchanged, there is no before/after comparison. Instead `gh aw compile` has to run through without errors in the consumer, and the lock file has to contain the expected parts (safe outputs with `required-author: app/renovate`, `github-app`, bash allowlist from the parameters). A real test needs a **red Renovate PR** (`required-author` prevents tests with own branches), and the Nuxt repo has them.
+2. Phase B: tick the rebase checkbox on a red PR (for example #83 or #82). Expected: `ci` red → reviewer run → fix by `renovate-repair[bot]` → `ci` green → Renovate merges.
+3. After a change to the shared file: test `gh aw update` in the target repo.
 
-## Erwartungen und bekannte Warnungen
+## Open points
 
-Erfahrungswerte aus dem Tutorial-Repo (Maven), im Nuxt-Repo zu bestätigen:
-- Renovate reagiert etwa 2 Minuten nach dem Setzen der Rebase-Checkbox. Nach dem Fix des Agenten dauerte es rund 25 Minuten bis zum Automerge.
-- Ein Fix kostet etwa 36 AIC. Die tägliche Schranke liegt laut Logs bei 5000 AIC. Läuft ein Agent-Run in einen Abbruch, fehlt die Abrechnung, und gh-aw nimmt pauschal 1000 AIC an.
+- [x] Do remote imports with array parameters and remote `skills:` work for a personal account (compile and runtime)? Yes, see results of phase B. Fallback: fixed profiles (`maven`, `npm`) as separate import files.
+- [ ] Does `gh aw update` work for repos of a personal account?
+- [ ] Is there a limit on agent runs per day in gh-aw? Otherwise every red PR wakes a run. Only the daily AIC cap is known (5000 according to the logs).
+- [ ] Is it acceptable to have `package.json` and `package-lock.json` in `protected_excludes`? Lock file changes are more sensitive than `pom.xml`.
+- [x] Cause of the red Nuxt PRs: Renovate failed during the lock file update (`EALLOWREMOTE`), plus peer conflicts (happy-dom 21, Nuxt 4, TypeScript 7) and the red Pulumi deploy (AWS ACL error, unresolved, independent of the agent).
+- [ ] Confirmation of the remaining assumptions in the decision table (architecture, client ID in the shared file, one generic skill, public visibility).
+- [x] (Yes, see results of phase B) Do remote imports and remote skills from a **public** repo resolve without a token, both at compile time and at runtime in the consumer? This was the first check after the tag `v1`.
+- [ ] Are `npm:*` and `node:*` enough as bash allowlist, or does the build need `npx`? In the audit of run `48835749757` `npx` shows up: did the agent's `npx vitest run ...` calls work, or were they rejected by the allowlist?
+- [x] (left out) Leave out the mode "review other PRs" (`pull_request: ready_for_review`)? Recommendation yes, see decision table.
+- [x] (both stay in the thin workflow, that is how it runs) Are `permissions:` and `timeout-minutes` really not importable? The docs say so for `permissions` (only checked), I found nothing for `timeout-minutes`. Check at the first compile.
+- [x] (done, `automergeType` is `"pr"`) Does Renovate create a PR as soon as the branch is red with `automergeType: "branch"`? The agent finds the PR via the branch name and needs it. Observe on the red PR #83 or #82 in the Nuxt repo.
+- [ ] Does the attempt counter over comments take effect on a real rebase (for example #75)? Expected: at most 2 runs with a commit, then escalation, then `noop`.
+- [ ] Should `timeout-minutes` be higher than 15 for large majors, or should the agent escalate earlier on framework majors? #75 ran 14:15 minutes and 364 AIC.
+- [ ] Does the agent always end with a push, a comment or `noop` after the prompt change? Observe on a red Renovate PR.
+- [ ] **Drift check for lock files:** nothing checks whether the consumer's lock file matches the current `v1`. Options: a compile check in the consumer's CI (red on a diff), a scheduled workflow that recompiles and opens a PR (needs write access), or `gh aw update` / org rollout. Acceptable by hand with one repo, clarify at the latest with the second repo.
+- [ ] **Option, postponed:** readable agent transcript. The step `Execute Claude Code CLI` prints raw JSON. Today `gh aw audit <run-id>` helps (report with turns, tokens, AIC, tool calls, safe outputs) and the folder with `agent-session.jsonl`, `agent-stdio.log`, `aw-prompts/prompt.txt`. Idea A: a local script `tools/transcript.py` that turns `agent-session.jsonl` into markdown (no risk). Idea B: a post step in the shared file that appends the markdown to `$GITHUB_STEP_SUMMARY`. Open for B: is there an importable `post-steps:`, under which path is the session file in the job, and is the transcript cleaned of secrets well enough in a public repo?
+- [ ] **Option, postponed:** reduce costs. The audit of run `48835749757` (Nuxt 4, 55 turns, 3.27 million tokens, about 124 AIC) names about 96 % of the turns as data gathering that could be done deterministically with frontmatter `steps:` (before the agent, output to `/tmp/gh-aw/agent/`), for example version lookups and the build log.
+- [ ] **Option, postponed:** Renovate should update the version of `renovate-repair` in the consumer itself. Prerequisites and idea: (1) immutable tags (`v1.0.1`, `v1.1.0`, ...) instead of the moving `v1`, otherwise Renovate sees no update. (2) A regex manager (`customManagers`) in `renovate.json` that bumps the references `jonashackt/renovate-repair/...@<tag>` in the thin workflow. (3) The lock file and the import cache have to be recompiled afterwards, which Renovate cannot do itself. For that a small deterministic workflow (no agent) on `renovate/**` that runs `gh aw compile --approve` and pushes the result with the app token. The agent must never touch `.github/`. As a side effect a compile check in `ci` could detect drift. Price: one more workflow with write access per repo. Worth it from the second or third repo, by hand before. Related to the drift check above.
 
-Harmlose Meldungen, die keine Fehler sind:
-- `Skill conflict (scope_collision)`: gleicher Skill liegt lokal und wird zusätzlich nach `.claude/skills` installiert. Mit Remote-Skill aus diesem Repo sollte das entfallen.
-- Detection `ERR_VALIDATION ... .bundle (offline diff unavailable)`: die Detection prüft das Git-Bundle nicht, die `.patch`-Datei liegt daneben. Ob die Änderung darüber geprüft wird, ist nicht verifiziert.
-- Compiler-Warnungen `engine.cooldown` und `privileged-checkout`: siehe Entscheidungstabelle.
-- `Removed symbolic link before artifact upload`: Info des Artefakt-Uploads.
+## Expectations and known warnings
 
-## Bekannte Fallstricke aus dieser Sitzung
+Experience from the tutorial repo (Maven), to be confirmed in further repos:
+- Renovate reacts about 2 minutes after the rebase checkbox is ticked. After the agent's fix it took about 25 minutes until the automerge.
+- A fix costs about 36 AIC in the tutorial, 45 to 364 AIC in the Nuxt repo. The daily cap is 5000 AIC according to the logs. If an agent run aborts, the accounting is missing and gh-aw assumes a flat 1000 AIC.
 
-- Der Compiler setzt zurück, was Renovate in Lock-Dateien ändert (`node-version`, `gh-aw-actions`). Nach `gh aw upgrade` und `gh aw compile` ist das normal. Nicht an Lock-Dateien von Hand arbeiten.
-- Neue Secrets im Frontmatter brauchen `gh aw compile --approve`.
-- Ein übersprungener Reviewer-Run (grüner Build) belegt dieselbe Concurrency-Gruppe und bricht den laufenden Agent-Run ab. Deshalb steht die `conclusion` des auslösenden Runs im Schlüssel. Diesen Schlüssel in der dünnen Datei beibehalten.
-- `gh pr list` zeigt nur die neuesten PRs. Ältere offene PRs mit `gh pr view <nr>` prüfen.
-- Pushes mit `GITHUB_TOKEN` starten keine Workflows. Mit dem App-Token starten sie `build-publish`, ohne leeren Commit.
-- Die App braucht `Actions: read` und `Checks: read`, sonst scheitert der `conclusion`-Job.
-- Die Import-Pfade (`jonashackt/renovate-repair/...@v1`) stehen in den Workflow- und Lock-Dateien aller Konsumenten. Den Repo-Namen deshalb nicht mehr ändern.
-- Das Tutorial-Repo hat einen Concurrency-Schlüssel und ein `if:` für den Maven-Fall. Beides in den dünnen Workflow des Konsumenten übernehmen, nicht neu erfinden.
-- [ ] Greift der Versuchszähler über Kommentare bei einem echten Rebase (z. B. #75)? Erwartet: höchstens 2 Läufe mit Commit, danach Eskalation, danach `noop`.
-- [ ] Soll `timeout-minutes` für große Majors höher als 15 sein, oder soll der Agent bei Frameworks-Majors früher eskalieren? #75 lief 14:15 Minuten und 364 AIC.
-- [ ] Endet der Agent nach der Prompt-Änderung immer mit Push, Kommentar oder `noop`? An einem roten Renovate-PR beobachten.
-- [ ] **Option, vertagt:** Lesbares Agent-Transkript. Der Schritt `Execute Claude Code CLI` gibt Roh-JSON aus. Heute hilft `gh aw audit <run-id>` (Bericht mit Turns, Tokens, AIC, Tool-Aufrufen, Safe-Outputs) und der Ordner mit `agent-session.jsonl`, `agent-stdio.log`, `aw-prompts/prompt.txt`. Idee A: lokales Skript `tools/transcript.py`, das `agent-session.jsonl` in Markdown umwandelt (kein Risiko). Idee B: Post-Schritt in der Shared-Datei, der das Markdown an `$GITHUB_STEP_SUMMARY` hängt. Offen für B: gibt es ein importierbares `post-steps:`, unter welchem Pfad liegt die Session-Datei im Job, und wird das Transkript in einem öffentlichen Repo ausreichend von Secrets bereinigt?
-- [ ] **Option, vertagt:** Kosten senken. Der Audit von Lauf `48835749757` (Nuxt 4, 55 Turns, 3,27 Mio Tokens, rund 124 AIC) nennt rund 96 % der Turns als Datensammeln, das sich per Frontmatter-`steps:` (vor dem Agenten, Ausgabe nach `/tmp/gh-aw/agent/`) deterministisch erledigen ließe, zum Beispiel Versions-Lookups und der Build-Log.
-- [ ] **Drift-Check für Lock-Dateien:** Nichts prüft, ob die Lock-Datei im Konsumenten zum aktuellen `v1` passt. Optionen: Compile-Prüfung in der CI des Konsumenten (rot bei Diff), ein zeitgesteuerter Workflow, der neu kompiliert und einen PR öffnet (braucht Schreibrechte), oder `gh aw update` / Org-Rollout. Bei einem Repo von Hand vertretbar, spätestens beim zweiten Repo klären.
-- [ ] Haben `npx`-Aufrufe des Agenten (`npx vitest run ...`) funktioniert oder wurden sie von der Bash-Allowlist abgelehnt? Im Audit von Lauf `48835749757` taucht `npx` auf.
-- [ ] **Option, vertagt:** Renovate soll die Version von `renovate-repair` im Konsumenten selbst aktualisieren. Voraussetzungen und Idee: (1) Unveränderliche Tags (`v1.0.1`, `v1.1.0`, ...) statt des beweglichen `v1`, sonst sieht Renovate kein Update. (2) Ein regex-Manager (`customManagers`) in `renovate.json`, der die Referenzen `jonashackt/renovate-repair/...@<tag>` im dünnen Workflow bumpt. (3) Die Lock-Datei und der Import-Cache müssen danach neu kompiliert werden, das kann Renovate nicht selbst. Dafür ein kleiner deterministischer Workflow (kein Agent) auf `renovate/**`, der `gh aw compile --approve` ausführt und das Ergebnis mit dem App-Token pusht. Der Agent darf `.github/` nie anfassen. Als Nebeneffekt könnte ein Compile-Check in `ci` Drift erkennen. Preis: ein weiterer Workflow mit Schreibrechten pro Repo. Lohnt sich ab dem zweiten oder dritten Repo, vorher von Hand. Hängt mit dem Drift-Check weiter oben zusammen.
+Harmless messages that are not errors:
+- `Skill conflict (scope_collision)`: the same skill lives locally and is additionally installed into `.claude/skills`. With the remote skill from this repo it should disappear.
+- Detection `ERR_VALIDATION ... .bundle (offline diff unavailable)`: the detection does not check the git bundle, the `.patch` file sits next to it. Whether the change is checked through it is not verified.
+- Compiler warnings `engine.cooldown` and `privileged-checkout`: see the decision table.
+- `Removed symbolic link before artifact upload`: info from the artifact upload.
+
+## Known pitfalls
+
+- The compiler resets what Renovate changes in lock files (`node-version`, `gh-aw-actions`). After `gh aw upgrade` and `gh aw compile` that is normal. Do not work on lock files by hand.
+- New secrets in the frontmatter need `gh aw compile --approve`.
+- A skipped reviewer run (green build) occupies the same concurrency group and cancels the running agent run. That is why the `conclusion` of the triggering run is part of the key. Keep this key in the thin file.
+- `gh pr list` only shows the newest PRs. Check older open PRs with `gh pr view <nr>`.
+- Pushes with `GITHUB_TOKEN` do not start workflows. With the app token they start `build-publish`, without an empty commit.
+- The app needs `Actions: read` and `Checks: read`, otherwise the `conclusion` job fails.
+- The import paths (`jonashackt/renovate-repair/...@v1`) are in the workflow and lock files of all consumers. Do not rename the repo anymore.
+- The tutorial repo has a concurrency key and an `if:` for the Maven case. Carry both over into the consumer's thin workflow, do not reinvent them.
+- Review comments and pushes both need `target: "*"` on `workflow_run`, otherwise they are skipped silently ("Not in pull request context").
+- The agent only sees comments of accounts that are `trusted-users` (or above `min-integrity`). Its own bot account has to be in the list, otherwise the attempt counter cannot read its earlier comments.
