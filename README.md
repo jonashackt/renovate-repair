@@ -33,7 +33,7 @@ Guardrails:
 
 The setup only works safely if the repo meets this condition. Fix it first, then follow the checklist below.
 
-- **No infrastructure deployments (and no secrets) in the CI workflow that runs on `renovate/**`.** The agent wakes on the build's result and reproduces it locally with `build_cmd`. A deploy step can't be reproduced, a missing cloud credential looks like broken code, and every push to a Renovate branch (including the agent's fix commits) would roll out unreviewed dependency updates. Split the pipeline: a `ci` workflow that only installs, tests and builds, and the deploy workflows restricted to `main` (`on: push: branches: [main]`).
+- **No infrastructure deployments (and no secrets) in the CI workflow that runs on `renovate/**`.** The agent wakes on the build's result and reproduces it locally with `build_cmd`. A deploy step can't be reproduced, a missing cloud credential looks like broken code, and every push to a Renovate branch (including the agent's fix commits) would roll out unreviewed dependency updates. That is not only theory: in one repo the deploys of many Renovate branches, each with a different provider version, left the Pulumi state in a mixed state, and the deploy never went green again until a `pulumi refresh` (details in the plan). Split the pipeline: a `ci` workflow that only installs, tests and builds, and the deploy workflows restricted to `main` (`on: push: branches: [main]`).
 
 ## Onboard a repo with an agent
 
