@@ -1,5 +1,12 @@
 # renovate-repair
 
+[![ci](https://github.com/jonashackt/renovate-repair/actions/workflows/ci.yml/badge.svg)](https://github.com/jonashackt/renovate-repair/actions/workflows/ci.yml)
+[![version](https://img.shields.io/github/v/tag/jonashackt/renovate-repair?label=version&color=rgb(36%2C%2041%2C%2047))](https://github.com/jonashackt/renovate-repair/tags)
+[![gh-aw](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjonashackt%2Frenovate-repair%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries.*.version&label=gh-aw&color=rgb(9%2C%20105%2C%20218))](https://github.github.com/gh-aw/)
+![engine](https://img.shields.io/badge/engine-Claude-rgb(217%2C%20119%2C%2087))
+![stacks](https://img.shields.io/badge/stacks-npm%20%7C%20maven%20(untested)-rgb(109%2C%20100%2C%20245))
+[![License](https://img.shields.io/github/license/jonashackt/renovate-repair)](LICENSE)
+
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 
 Built on [GitHub Agentic Workflows](https://github.github.com/gh-aw/) (gh-aw). The setup was developed and explained in one repository in [github-agentic-workflows](https://github.com/jonashackt/github-agentic-workflows), which stays the "how it works in a single repo" tutorial. This repo is for using the same thing across many repositories and other languages.
