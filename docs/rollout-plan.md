@@ -161,6 +161,8 @@ Acceptance test: a fresh session without context in `microservice-api-spring-boo
 
 Acceptance test result (2026-12-16): passed. The fresh session found all four findings and proposed the task list of phase B2 (variant a), without committing and without asking for credentials. It also found two things the plan had not listed: without the fix every repair commit of the agent would publish an image too, and #82 (`@pulumi/aws` v7) is green although the build does not check `deployment/`, so it proposed the `packageRules` exception. It chose `stack: maven` only and left `deployment/` out to avoid the untested `maven,npm` combination. The one gap it hit: the guide did not say what to do when the default branch is not protected yet (push directly or pull request). Added to `docs/onboarding.md`.
 
+Lesson from the first real onboarding of `microservice-api-spring-boot` (2026-12-16): the guide first put the ruleset after the changes and recommended a direct push for an unprotected branch. The session followed that, pushed one commit straight to `main` and Renovate had already merged a PR before the ruleset existed. The guide now makes the ruleset a precondition and the changes a pull request. Note that a bypass entry for the owner lets an agent with the owner's credentials push anyway, the rule in the guide is what holds it back, not the ruleset.
+
 ### Phase C: later
 
 `spring-boot-vuejs` (stack `maven,npm`) deliberately comes last, clarify base and backlog first. The repos from phase B2 come before it.
