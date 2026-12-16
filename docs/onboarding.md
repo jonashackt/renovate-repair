@@ -96,7 +96,7 @@ Print this list and wait for the user to confirm every item. You must not do the
    ```bash
    gh aw compile --approve
    ```
-   It creates `renovate-repair.lock.yml`, `.github/aw/` and `.gitattributes`. Commit them. Warnings about `engine.cooldown` and `privileged-checkout` are known and accepted. If `.github/aw/imports/jonashackt/renovate-repair/` has an older commit folder, delete it.
+   It creates `renovate-repair.lock.yml`, `.github/aw/` and `.gitattributes`. Commit the lock file, `.gitattributes`, `.github/aw/actions-lock.json` and `.github/aw/imports/`, but never `.github/aw/logs/`: `gh aw audit` and `gh aw logs` download there by default (one run is about 250 files and 8 MB). Add `.github/aw/logs/` to the repo's `.gitignore` and stage files by name, not with `git add .github/aw`. Warnings about `engine.cooldown` and `privileged-checkout` are known and accepted. If `.github/aw/imports/jonashackt/renovate-repair/` has an older commit folder, delete it.
 5. Optional, for repos with a TypeScript infrastructure folder: a `tsc --noEmit` step in the build job inside that folder, with `typescript` as a devDependency there.
 
 When the pull request is ready, the user merges it. After the merge the setup is live.
@@ -106,7 +106,7 @@ When the pull request is ready, the user merges it. After the merge the setup is
 Pick a red Renovate PR from step 1. The user ticks its rebase checkbox, Renovate rebases, the build runs. Expected:
 - Build red, the `renovate-repair` workflow wakes up, one agent run of 5 to 15 minutes.
 - Either a fix commit by `renovate-repair[bot]` and a comment "Commit pushed", or an inline review comment on the manifest line explaining why it escalated. Framework majors and GitHub Actions bumps should escalate.
-- `gh aw audit <run-id>` shows what the agent did. A run that ends in `report_incomplete` opens an issue, read its reason.
+- `gh aw audit <run-id> -o /tmp/audit` shows what the agent did. Always pass `-o` with a path outside the repo, the default output folder is inside it. A run that ends in `report_incomplete` opens an issue, read its reason.
 
 Do not trigger agent runs yourself without telling the user, each costs money (roughly 40 to 360 AIC).
 
