@@ -2,6 +2,8 @@
 
 You are a coding agent in a clone of a repository that should get the `renovate-repair` setup: when a Renovate pull request turns the build red, an agent repairs it, so Renovate can merge it on its own. This file tells you how to inspect the repo, what to propose and what to change. A human can follow it as well.
 
+Read this file and the README in full and verbatim: download them with `curl -s <raw URL>` or `gh api repos/jonashackt/renovate-repair/contents/<path> --jq .content | base64 -d`. A web fetch tool summarises the page and drops exact values (secret names, YAML, the parameter table). If you only got a summary, download the raw file again.
+
 Read the [README](https://raw.githubusercontent.com/jonashackt/renovate-repair/main/README.md) first, especially "How it works", "Prerequisites" and "Use it in your repo". This file does not repeat them.
 
 ## Rules for you
@@ -60,6 +62,8 @@ Use the command CI really runs. Other values:
 - The branch protection check is the build job's name (for example `build-and-test` or `ci`).
 - `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.
 - Maven support is untested so far. Tell the user that, and note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
+- Use the values of the table verbatim. If you cannot read the table, say so instead of guessing.
+- Check whether the tests need Docker (Testcontainers, `docker-compose`, services started by the test). The agent runs in a sandbox that probably has no Docker, so it cannot reproduce such tests: it can then only fix compile errors or has to escalate. Tell the user. Do not change `build_cmd` to skip the tests, the agent never weakens tests.
 
 ## Step 4: What the user does first
 

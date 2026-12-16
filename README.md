@@ -40,10 +40,10 @@ The setup only works safely if the repo meets this condition. Fix it first, then
 Open Claude Code (or another coding agent) in a clone of the repo and paste:
 
 ```
-Fetch https://raw.githubusercontent.com/jonashackt/renovate-repair/main/docs/onboarding.md and follow it to onboard this repository to renovate-repair.
+Download https://raw.githubusercontent.com/jonashackt/renovate-repair/main/docs/onboarding.md with curl and follow it to onboard this repository to renovate-repair.
 ```
 
-The agent inspects the repo, reports what is missing, proposes the changes and waits. Credentials and settings that need the web UI stay with you. The manual checklist below is what it follows.
+Say `curl` on purpose: a web fetch tool summarises the page and loses the exact secret names, YAML and the parameter table. The agent inspects the repo, reports what is missing, proposes the changes and waits. Credentials and settings that need the web UI stay with you. The manual checklist below is what it follows.
 
 ## Use it in your repo
 
