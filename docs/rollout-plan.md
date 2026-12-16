@@ -149,6 +149,28 @@ Tasks (variant a, the user does credentials and UI himself):
 
 Result of the first Maven run (2026-12-16, reported by the onboarding session of `microservice-api-spring-boot`, not re-checked by me): ruleset, secrets and app were in place, `build-and-test` on `renovate/major-spring-boot` (#91, Spring Boot 4) turned red and `renovate-repair` started on its own. The agent pushed one fix as `renovate-repair[bot]` (`12d0449`) after 7.9 minutes and 56 turns, about 116 AIC (3.17 million tokens), and commented "Commit pushed". The fix changed `pom.xml` (+6 lines) and two imports in `UserRepositoryTest.java` (`@DataJpaTest`, `TestEntityManager`), no test was removed or weakened. `build-and-test` went green, the publish job was skipped and Renovate merged the PR itself at 10:01. That confirms the chain bot commit, `gitIgnoredAuthors`, ruleset and automerge. A Spring Boot major was repaired, which the guardrail "no migrations" would not have predicted (same as Nuxt 4). Observations from the audit: the agent used `mvn dependency:unpack` and `jar tf` to find the new Spring Boot 4 packages (`jar` is not on the bash allowlist, check whether it was denied), `safeoutputs` is reported as `degraded` although the push went through (also seen in the Nuxt audit, unexplained), and again about 96 % of the turns are data gathering (see the cost option below).
 
+### Phase B3: multi-stack pilot (`maven,npm`) in `microservice-api-spring-boot`
+
+Idea of the user (2026-12-16): the Pulumi project in `deployment/` of `microservice-api-spring-boot` is a small, low-stakes place to try `stack: maven,npm`, which `spring-boot-vuejs` needs later. Today the Pulumi updates stay untouched because `deployment/**` is excluded from automerge and the Maven build does not check them (a lot of pull requests, #82 `@pulumi/aws` 7 among them).
+
+What it tests: the parameters of a two-stack repo (both reference files read, unioned `network.allowed` and `tools.bash`, `protected_excludes` for both projects, a `build_cmd` with two parts). What it does **not** test: "Maven drives npm" as in `spring-boot-vuejs`, where `frontend-maven-plugin` installs its own Node 15.8. Here the two projects sit side by side. Say so in the write-up, do not oversell it.
+
+Configuration (untested, to confirm in the run):
+- Thin workflow: `stack: maven,npm`, `network.allowed: [java, node]`, `tools.bash: ["mvn:*", "npm:*", "node:*"]`, `protected_excludes: ["/pom.xml", "/deployment/package.json", "/deployment/package-lock.json"]`, `app_description` unchanged (no versions).
+- `build_cmd`: `mvn package --batch-mode --no-transfer-progress && npm --prefix deployment install && npm --prefix deployment exec tsc -- --noEmit`. The `--prefix` form avoids `cd`, which is not on the allowlist (not verified that it works for the agent).
+- Typecheck step in the build workflow the agent listens to (`build-and-test`), with `typescript` as devDependency inside `deployment/`. A red typecheck then wakes the agent, on purpose: that is the experiment.
+- `renovate.json`: the `deployment/**` rule only for majors (`matchUpdateTypes: ["major"]`, `automerge: false`), minor and patch merge on a green build. The deployment there is manual (`workflow_dispatch`), so a bad update only shows at the next deploy the user starts.
+- Ruleset: the build check stays the required check.
+
+Expected: PRs that fail only the typecheck wake the agent, most are migrations or peer conflicts (see #110 in the Nuxt repo) and end as an escalation comment, a few small ones may get a fix. Cost per red Pulumi PR roughly 45 to 125 AIC plus detection.
+
+Tasks:
+- [ ] Session in `microservice-api-spring-boot` implements the configuration above (pull request, the user merges).
+- [ ] Recompile and check the lock file (both stacks, allowlists, `protected_files_path_exclude`).
+- [ ] Watch the first red Pulumi PR with `gh aw audit <run-id> -o /tmp/audit`: did the agent read both reference files, did `npm --prefix deployment ...` work on the allowlist, what did it cost.
+- [ ] Write the result into `references/npm.md` and `references/maven.md` (what a two-stack repo needs) and into `docs/onboarding.md` (drop "pilot, untested" or correct it).
+- [ ] Consider the same loosening (majors only) in the Nuxt repo, where `deployment/**` is fully manual today. There every push to `main` deploys, so decide separately.
+
 ### Option, open: onboarding guide for an agent
 
 Goal: a fresh Claude session in a foreign repo should be able to propose and carry out what this plan worked out by hand for Nuxt and `microservice-api-spring-boot`. Assessment of the ways (recommendation: the doc as the single source, one sentence in the README as the entry point, optionally a thin skill later):

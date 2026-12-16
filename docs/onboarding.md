@@ -33,7 +33,7 @@ Read every workflow file. For each open Renovate PR look at its checks (`gh pr c
 Detect the stack:
 - `pom.xml`: Maven. Note the Java version (`maven.compiler`, `java.version`, `setup-java` in CI) and the Spring Boot version if any.
 - `package.json` with `package-lock.json`: npm. Note the Node version CI uses. Check for further `package.json` files (for example a `deployment/` folder).
-- Both: a polyglot repo. That combination (`stack: maven,npm`) is untested, tell the user.
+- Both: a polyglot repo. Say how the two are tied together: separate projects next to each other (for example a Maven root and a Pulumi project in `deployment/`) or one driving the other (Maven calling npm through a plugin). `stack: maven,npm` is being piloted, see the row in the table of step 3. Tell the user it is untested.
 
 ## Step 2: Report findings
 
@@ -55,6 +55,7 @@ Then list what the user has to do first (step 4) and what you propose to change 
 |---|---|---|---|---|---|
 | npm | `npm` | what CI runs, for example `npm install && npm run test && npm run build` | `node` | `npm:*`, `node:*` | `/package.json`, `/package-lock.json` |
 | Maven | `maven` | what CI runs, for example `mvn package --batch-mode --no-transfer-progress` | `java` | `mvn:*` | `/pom.xml` |
+| Maven + npm, separate projects (pilot, untested) | `maven,npm` | both parts in one chain, for example `mvn package --batch-mode --no-transfer-progress && npm --prefix deployment install && npm --prefix deployment exec tsc -- --noEmit` | `java`, `node` | `mvn:*`, `npm:*`, `node:*` | `/pom.xml`, `/deployment/package.json`, `/deployment/package-lock.json` |
 
 Use the command CI really runs. Other values:
 - `app_description`: one short phrase **without version numbers**, for example "a Spring Boot Maven multi-module application (RabbitMQ microservices)". Versions you read today are what Renovate changes tomorrow, a stale number in the prompt misleads the agent. It reads the real versions from `pom.xml` or `package.json`.
@@ -97,7 +98,10 @@ Print this list and wait for the user to confirm every item. You must not do the
    gh aw compile --approve
    ```
    It creates `renovate-repair.lock.yml`, `.github/aw/` and `.gitattributes`. Commit the lock file, `.gitattributes`, `.github/aw/actions-lock.json` and `.github/aw/imports/`, but never `.github/aw/logs/`: `gh aw audit` and `gh aw logs` download there by default (one run is about 250 files and 8 MB). Add `.github/aw/logs/` to the repo's `.gitignore` and stage files by name, not with `git add .github/aw`. Warnings about `engine.cooldown` and `privileged-checkout` are known and accepted. If `.github/aw/imports/jonashackt/renovate-repair/` has an older commit folder, delete it.
-5. Optional, for repos with a TypeScript infrastructure folder: a `tsc --noEmit` step in the build job inside that folder, with `typescript` as a devDependency there.
+5. Optional, for repos with a TypeScript infrastructure folder (for example Pulumi): a `tsc --noEmit` step inside that folder, with `typescript` as a devDependency **in that folder** (do not rely on a TypeScript from another project, it can disappear with an update). Where the step lives depends on what you want:
+   - The agent should repair these pull requests too: put the step into the build workflow the agent listens to, and give the thin workflow the second stack (`stack: maven,npm`, see the table in step 3). Pilot, untested.
+   - Only a gate, the agent stays out: put the step into its own workflow and make its job a required check in the ruleset. A red result then does not wake the agent, which could not fix it anyway if it has no toolchain for that folder.
+   Then loosen the `deployment/**` rule from item 2 above by update type: keep `"automerge": false` only for majors (`"matchUpdateTypes": ["major"]`) when the deployment is manual (`workflow_dispatch`), because a bad update then only shows at the next deploy that the user starts. Keep the whole folder manual when every push to the default branch deploys.
 
 When the pull request is ready, the user merges it. After the merge the setup is live.
 
