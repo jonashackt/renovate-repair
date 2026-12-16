@@ -187,7 +187,7 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 
 ## Keeping a repo up to date
 
-A repo runs the version that was last compiled, not the tag's current content. When this repo changes and `v1` moves, run `gh aw compile --approve` in the consumer and merge the result: it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`. The cache keeps one folder per commit, delete the old one. Nothing does this automatically yet and nothing warns about drift.
+A repo runs the version that was last compiled, not the tag's current content. When this repo changes and `v1` moves, run `gh aw compile --approve --force-refresh-action-pins` in the consumer and merge the result (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`. The cache keeps one folder per commit, delete the old one. Nothing does this automatically yet and nothing warns about drift.
 
 ## What to expect
 
