@@ -61,7 +61,7 @@ Use the command CI really runs. Other values:
 - `workflow_run.workflows`: the exact `name:` of the build workflow. It is matched literally.
 - The branch protection check is the build job's name (for example `build-and-test` or `ci`).
 - `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.
-- Maven support is untested so far. Tell the user that, and note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
+- Maven has been tested once (a Spring Boot major in one repo). Note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
 - Use the values of the table verbatim. If you cannot read the table, say so instead of guessing.
 - Check whether the tests need Docker (Testcontainers, `docker-compose`, services started by the test). The agent runs in a sandbox that probably has no Docker, so it cannot reproduce such tests: it can then only fix compile errors or has to escalate. Tell the user. Do not change `build_cmd` to skip the tests, the agent never weakens tests.
 

@@ -4,7 +4,7 @@
 [![version](https://img.shields.io/github/v/tag/jonashackt/renovate-repair?label=version&color=rgb(36%2C%2041%2C%2047))](https://github.com/jonashackt/renovate-repair/tags)
 [![gh-aw](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjonashackt%2Frenovate-repair%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries.*.version&label=gh-aw&color=rgb(9%2C%20105%2C%20218))](https://github.github.com/gh-aw/)
 ![engine](https://img.shields.io/badge/engine-Claude-rgb(217%2C%20119%2C%2087))
-![stacks](https://img.shields.io/badge/stacks-npm%20%7C%20maven%20(untested)-rgb(109%2C%20100%2C%20245))
+![stacks](https://img.shields.io/badge/stacks-npm%20%7C%20maven-rgb(109%2C%20100%2C%20245))
 [![License](https://img.shields.io/github/license/jonashackt/renovate-repair)](LICENSE)
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
@@ -164,7 +164,7 @@ Package rules override the top-level setting, so this also holds for majors.
 | Path | Purpose |
 |---|---|
 | `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt. The consumer adds its build's `network.allowed` and `tools.bash` entries itself, gh-aw merges them with the fixed ones |
-| `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven (untested) |
+| `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven |
 | `docs/github-app.md` | how to register the `renovate-repair` GitHub App, handle its private key and use it for many repos |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
 

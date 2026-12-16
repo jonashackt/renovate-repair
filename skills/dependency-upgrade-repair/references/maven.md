@@ -1,6 +1,6 @@
 # Maven
 
-Status: **untested in this repo.** Derived from the single-repo tutorial `jonashackt/github-agentic-workflows`, where the Spring Boot / Maven (Java 21) variant ran end to end. Re-check against a real run when the first Maven repo is onboarded.
+Status: **tested once.** Derived from the single-repo tutorial `jonashackt/github-agentic-workflows`, where the Spring Boot / Maven (Java 21) variant ran end to end. In `microservice-api-spring-boot` the agent repaired a Spring Boot 4 major (pom.xml and test imports), the build turned green and Renovate merged it. One repo and one run so far, correct this file when a run shows something wrong. The combination `maven,npm` is still untested.
 
 ## Reproduce
 
