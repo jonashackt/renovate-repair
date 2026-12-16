@@ -215,6 +215,7 @@ Harmless messages that are not errors:
 
 ## Known pitfalls
 
+- `app_description` must not contain version numbers ("Nuxt 3", "Spring Boot 3.5"): Renovate changes them and the prompt in the lock file does not follow. It is substituted into the prompt at compile time, so a stale description stays until the consumer is recompiled. Known stale ones: `microservice-ui-nuxt-js` ("a Nuxt 3 application", Nuxt 4 is merged) and `microservice-api-spring-boot` ("Spring Boot 3.5 / Java 21", Spring Boot 4 is merged). Fix by editing the thin workflow and recompiling.
 - The compiler resets what Renovate changes in lock files (`node-version`, `gh-aw-actions`). After `gh aw upgrade` and `gh aw compile` that is normal. Do not work on lock files by hand.
 - New secrets in the frontmatter need `gh aw compile --approve`.
 - A skipped reviewer run (green build) occupies the same concurrency group and cancels the running agent run. That is why the `conclusion` of the triggering run is part of the key. Keep this key in the thin file.

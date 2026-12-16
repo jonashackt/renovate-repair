@@ -107,7 +107,7 @@ What a repo needs (details are worked out in the plan):
        with:
          stack: npm
          build_cmd: npm install && npm run test && npm run build
-         app_description: a Nuxt 3 application
+         app_description: a Nuxt application
          protected_excludes: ["/package.json", "/package-lock.json"]
    ---
 

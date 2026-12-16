@@ -51,7 +51,7 @@ check 'protected_files_path_exclude\\":\[\\"package.json\\",\\"package-lock.json
                                     'protected_excludes parameter'
 check 'client-id: Iv23li50gy9aPrpDllkM' 'github-app in safe-outputs'
 check 'GHAPP_PRIVATE_KEY'             'github-app in safe-outputs'
-check 'a Nuxt 3 application'        'app_description parameter, substituted into the prompt'
+check 'a Nuxt application'          'app_description parameter, substituted into the prompt'
 check 'dependency-upgrade-repair'   'skills entry of the thin workflow'
 
 echo "compile check ok"

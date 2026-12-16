@@ -57,7 +57,7 @@ Then list what the user has to do first (step 4) and what you propose to change 
 | Maven | `maven` | what CI runs, for example `mvn package --batch-mode --no-transfer-progress` | `java` | `mvn:*` | `/pom.xml` |
 
 Use the command CI really runs. Other values:
-- `app_description`: one short phrase, for example "a Spring Boot 3.5 / Java 21 Maven application".
+- `app_description`: one short phrase **without version numbers**, for example "a Spring Boot Maven multi-module application (RabbitMQ microservices)". Versions you read today are what Renovate changes tomorrow, a stale number in the prompt misleads the agent. It reads the real versions from `pom.xml` or `package.json`.
 - `workflow_run.workflows`: the exact `name:` of the build workflow. It is matched literally.
 - The branch protection check is the build job's name (for example `build-and-test` or `ci`).
 - `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.

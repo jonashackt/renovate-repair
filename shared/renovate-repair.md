@@ -12,7 +12,7 @@ import-schema:
   app_description:
     type: string
     required: true
-    description: "One short phrase describing the project, e.g. 'a Nuxt 3 application'"
+    description: "One short phrase describing the project WITHOUT version numbers, e.g. 'a Nuxt application' or 'a Spring Boot Maven multi-module application'. Renovate keeps changing the versions, the agent reads them from the manifest."
   protected_excludes:
     type: array
     items:
