@@ -123,9 +123,43 @@ Dann:
 - **Remote-Auflösung:** `@v1` für Import und Skill lösen sich im Konsumenten auf (Kompilieren ok, Laufzeit ok).
 - `rebaseWhen: "conflicted"` verhindert nur Rebases wegen "behind", nicht bei echten Konflikten.
 
+### Phase B2: `microservice-api-spring-boot` einbinden (zweites Repo, Stack `maven`)
+
+Reihenfolge der weiteren Repos (Nutzer, 2026-12-16): zuerst `jonashackt/microservice-api-spring-boot` (Basis des Tutorials `github-agentic-workflows`, daraus wurde der Workflow entwickelt), danach nach Wahl `jonashackt/spring-boot-openapi-kong` und `jonashackt/spring-rabbitmq-messaging-microservices`. `spring-boot-vuejs` kommt ganz nach hinten (Phase C).
+
+Befund vom 2026-12-16 (nachprüfen: `gh api repos/jonashackt/microservice-api-spring-boot/contents/.github/workflows`, `gh pr list -R jonashackt/microservice-api-spring-boot`, `gh api repos/jonashackt/microservice-api-spring-boot/rulesets`):
+- Default-Branch `main`, öffentlich. Workflows: `build-publish.yml` (`on: [push]`, Jobs `build-and-test` mit JDK 21 und `mvn package --batch-mode --no-transfer-progress`, danach `publish-to-gh-container-registry` mit Paketo `pack build ... --publish` nach `ghcr.io/...:latest`), `deploy-manual.yml` und `undeploy-manual.yml` (nur `workflow_dispatch`, Pulumi gegen AWS Fargate). Dazu `deployment/` (Pulumi, Node 24) und `pom.xml`.
+- **Verstoß gegen die Voraussetzung:** Der Publish-Job läuft auf jedem Push, also auch auf `renovate/**`. Er war bei sieben offenen Renovate-PRs `pass`, jeder Renovate-Branch überschreibt damit heute `:latest`.
+- `main` ist **nicht geschützt** (keine Rulesets, `protected: false`).
+- `renovate.json`: `config:base`, `automergeType: "branch"`, `major.automerge: false` (alter Stand, wie vorher im Nuxt-Repo).
+- 10 offene Renovate-PRs (#103, #102, #101, #99, #98, #97, #96, #95, #91, #82). Rot bei `build-and-test`: **#95** (`actions/checkout` v7, Actions-Änderung, muss eskaliert werden), **#91** (Spring Boot 4, Migration, wohl eskalieren) und **#103** (`java-jdk` 21.0.13+100000002, Ursache offen). Die übrigen sind grün.
+
+Entscheidung offen (Empfehlung zuerst): Wie wird der Publish-Job von den Branches getrennt? (a) `if: github.ref == 'refs/heads/main'` am Publish-Job, Workflow `build-publish` und Check `build-and-test` bleiben, wie im Tutorial (kleinste Änderung). (b) Neuer `ci`-Workflow wie im Nuxt-Repo, Publish nur auf `main` (einheitlicher, größerer Umbau).
+
+Aufgaben (Variante a, Nutzer erledigt Credentials und UI selbst):
+- [ ] Publish-Job auf `main` beschränken.
+- [ ] Ruleset für `main`: Pflicht-Check `build-and-test`, Pull-Request-Pflicht (UI).
+- [ ] `renovate.json`: `config:recommended`, `automerge: true`, `automergeType: "pr"`, `rebaseWhen: "conflicted"`, `gitIgnoredAuthors` (`367013718+renovate-repair[bot]@users.noreply.github.com`), `major`-Regel entfernen, `packageRules` mit `matchFileNames: ["deployment/**"]` und `automerge: false`.
+- [ ] Optional: `tsc --noEmit` für `deployment/` wie im Nuxt-Repo (dafür `typescript` als devDependency in `deployment/`).
+- [ ] Dünner Workflow `.github/workflows/renovate-repair.md`: `workflow_run.workflows: ["build-publish"]`, `stack: maven`, `build_cmd: mvn package --batch-mode --no-transfer-progress`, `app_description` nach `pom.xml` (Spring Boot-Version prüfen), `network.allowed: [java]`, `tools.bash: ["mvn:*"]`, `protected_excludes: ["/pom.xml"]`. Danach `gh aw compile --approve`.
+- [ ] Secrets `GHAPP_PRIVATE_KEY` und `ANTHROPIC_API_KEY` setzen, App `renovate-repair` auf das Repo erweitern (Nutzer).
+- [ ] Test an den roten PRs #95, #91, #103. Erwartet: #95 und #91 Eskalation per Inline-Kommentar, #103 Fix oder Eskalation.
+- [ ] `skills/dependency-upgrade-repair/references/maven.md` nach den ersten echten Läufen korrigieren und das Wort "untested" entfernen oder präzisieren.
+
+### Option, offen: Onboarding-Anleitung für einen Agenten
+
+Ziel: Eine frische Claude-Session in einem fremden Repo soll vorschlagen und umsetzen können, was in diesem Plan für Nuxt und `microservice-api-spring-boot` von Hand erarbeitet wurde. Bewertung der Wege (Empfehlung: Doku als einzige Quelle, ein Satz in der README als Einstieg, später optional ein dünner Skill):
+- **`docs/onboarding.md` (für Agent und Mensch), erreichbar per Raw-URL am Tag `v1`:** eine Quelle, kein Install, funktioniert mit jedem Agenten, versioniert über den Tag. Empfohlen.
+- **Ein Satz in der README** ("Fetch <Raw-URL> and onboard this repo"): Einstieg ohne Setup, nur ein Prompt zum Einfügen.
+- **Skill** (`/onboard-renovate-repair`, ausgeliefert als Plugin oder ins `~/.claude/skills`): löst automatisch aus, bequem für den Nutzer mit vielen Repos. Pflegeaufwand und Installation pro Rechner, deshalb nur als dünner Zeiger auf die Doku.
+- **`AGENTS.md`/`CLAUDE.md` im Konsumenten:** nicht empfohlen, dauerhaftes Rauschen für eine einmalige Aufgabe, driftet.
+- **`AGENTS.md`/`CLAUDE.md` in diesem Repo:** hilft nur bei der Arbeit an `renovate-repair` selbst, eine frische Session im Konsumenten liest es nicht.
+Stand 2026-12-16: `docs/onboarding.md` geschrieben, die README verweist per Raw-URL am Branch `main` darauf (nicht am Tag `v1`, der Tag enthält die Datei nicht, solange er nicht versetzt wird). Der Abnahmetest unten steht aus. Skill bleibt optional und offen.
+Abnahmetest: Eine frische Session ohne Kontext in `microservice-api-spring-boot` muss die vier Befunde oben finden (Publish auf jedem Push, ungeschützter `main`, alter `renovate.json`, rote PRs #95/#91/#103) und die Aufgabenliste von Phase B2 vorschlagen, ohne zu committen und ohne Credentials anzufassen.
+
 ### Phase C: später
 
-`spring-boot-vuejs` (Stack `maven,npm`), zuerst Basis und Backlog klären.
+`spring-boot-vuejs` (Stack `maven,npm`) bewusst ganz nach hinten, erst Basis und Backlog klären. Davor kommen die Repos aus Phase B2.
 
 ## Verifikation
 

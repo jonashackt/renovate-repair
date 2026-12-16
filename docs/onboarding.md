@@ -1,0 +1,108 @@
+# Onboarding a repository to renovate-repair (instructions for a coding agent)
+
+You are a coding agent in a clone of a repository that should get the `renovate-repair` setup: when a Renovate pull request turns the build red, an agent repairs it, so Renovate can merge it on its own. This file tells you how to inspect the repo, what to propose and what to change. A human can follow it as well.
+
+Read the [README](https://raw.githubusercontent.com/jonashackt/renovate-repair/main/README.md) first, especially "How it works", "Prerequisites" and "Use it in your repo". This file does not repeat them.
+
+## Rules for you
+
+- Inspect first, change nothing until the user has seen your findings and your plan and agreed.
+- Never commit or push without asking. If the default branch is protected (or will be), work on a branch and open a pull request. Otherwise push to the default branch only after the user said so.
+- Credentials and UI steps are the user's, see step 5. Tell them exactly what to set, then wait. Do not probe for secrets (no `gh secret list`).
+- Do not invent facts about the repo. If a check fails or a value is unclear, say so and ask.
+- Keep changes small. Do not refactor workflows beyond what step 4 requires.
+
+## Step 1: Inspect (read only)
+
+Run these and note the results. `OWNER/REPO` is the repository.
+
+```bash
+gh repo view --json defaultBranchRef,visibility,description
+ls .github/workflows
+gh api repos/OWNER/REPO/rulesets --jq '.[]|"\(.name) \(.enforcement)"'
+gh api repos/OWNER/REPO/branches/DEFAULT --jq .protected
+cat renovate.json .github/renovate.json 2>/dev/null
+gh pr list --author "app/renovate" --json number,title,headRefName --jq '.[]|"#\(.number) \(.title) [\(.headRefName)]"'
+```
+
+Read every workflow file. For each open Renovate PR look at its checks (`gh pr checks <n>`), you want to know which are red and which job.
+
+Detect the stack:
+- `pom.xml`: Maven. Note the Java version (`maven.compiler`, `java.version`, `setup-java` in CI) and the Spring Boot version if any.
+- `package.json` with `package-lock.json`: npm. Note the Node version CI uses. Check for further `package.json` files (for example a `deployment/` folder).
+- Both: a polyglot repo. That combination (`stack: maven,npm`) is untested, tell the user.
+
+## Step 2: Report findings
+
+Give the user a short table with these checks and your result for each:
+
+| Check | What passes |
+|---|---|
+| Build workflow | One workflow whose job only installs, tests and builds. Note its exact `name:` and the job name. |
+| No deployment or secrets on `renovate/**` | No job pushes images, deploys or uses cloud secrets on branch pushes. A publish job that runs on every push is a violation. |
+| Protected default branch | A ruleset or protection requires a pull request and the build check. |
+| Renovate config | `automerge: true`, `automergeType: "pr"`, `gitIgnoredAuthors` for the bot, `rebaseWhen: "conflicted"`. |
+| Red Renovate PRs | List them with the failing job. They are the test cases for step 6. |
+
+Then list what you propose to change (step 4) and what the user has to do (step 5). Stop and wait for agreement.
+
+## Step 3: Decide the parameters
+
+| Stack | `stack` | `build_cmd` | `network.allowed` | `tools.bash` | `protected_excludes` |
+|---|---|---|---|---|---|
+| npm | `npm` | what CI runs, for example `npm install && npm run test && npm run build` | `node` | `npm:*`, `node:*` | `/package.json`, `/package-lock.json` |
+| Maven | `maven` | what CI runs, for example `mvn package --batch-mode --no-transfer-progress` | `java` | `mvn:*` | `/pom.xml` |
+
+Use the command CI really runs. Other values:
+- `app_description`: one short phrase, for example "a Spring Boot 3.5 / Java 21 Maven application".
+- `workflow_run.workflows`: the exact `name:` of the build workflow. It is matched literally.
+- The branch protection check is the build job's name (for example `build-and-test` or `ci`).
+- `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.
+- Maven support is untested so far. Tell the user that, and note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
+
+## Step 4: Changes in the repo
+
+1. **Separate publish and deploy from branches.** On `renovate/**` nothing may be published or deployed. The smallest change is an `if: github.ref == 'refs/heads/<default>'` on the publish or deploy job and keeping the workflow name. The alternative is a new build-only `ci` workflow and restricting the other workflows with `on: push: branches: [<default>]`. Say which you chose and why. Manual workflows (`workflow_dispatch`) need no change.
+2. **`renovate.json`.** Aim for:
+   ```json
+   {
+     "extends": ["config:recommended"],
+     "automerge": true,
+     "automergeType": "pr",
+     "rebaseWhen": "conflicted",
+     "gitIgnoredAuthors": ["367013718+renovate-repair[bot]@users.noreply.github.com"]
+   }
+   ```
+   Remove an old `"major": { "automerge": false }`. Keep other settings the user has. Add a `packageRules` entry with `"matchFileNames": ["deployment/**"]` and `"automerge": false` for infrastructure code that the build does not really test (for example Pulumi), and mention it to the user. `gitIgnoredAuthors` is not optional: without it Renovate marks the agent's fix as a manual edit and stops merging.
+3. **Thin workflow** `.github/workflows/renovate-repair.md`. Copy the YAML from the README, "Use it in your repo", item 5, and set the values from step 3. Keep the concurrency key and the `if:` exactly as they are in the README.
+4. **Compile.** Needs the gh-aw extension (`gh extension install github/gh-aw`):
+   ```bash
+   gh aw compile --approve
+   ```
+   It creates `renovate-repair.lock.yml`, `.github/aw/` and `.gitattributes`. Commit them. Warnings about `engine.cooldown` and `privileged-checkout` are known and accepted. If `.github/aw/imports/jonashackt/renovate-repair/` has an older commit folder, delete it.
+5. Optional, for repos with a TypeScript infrastructure folder: a `tsc --noEmit` step in the build job inside that folder, with `typescript` as a devDependency there.
+
+## Step 5: What the user does
+
+Print this list and wait. You must not do these yourself.
+
+1. **Branch ruleset** on the default branch (Settings > Rules > Rulesets): require a pull request with 0 approvals, require the build check by its job name, block force pushes, the owner as bypass. Full description in the README, "Protect the main branch".
+2. **Secrets** in the repo:
+   ```bash
+   gh secret set GHAPP_PRIVATE_KEY -R OWNER/REPO < ~/.config/renovate-repair/private-key.pem
+   gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
+   ```
+3. **Install the GitHub App `renovate-repair`** on the repo: Settings > Applications > Installed GitHub Apps > Configure > Repository access.
+
+## Step 6: Verify
+
+Pick a red Renovate PR from step 1. The user ticks its rebase checkbox, Renovate rebases, the build runs. Expected:
+- Build red, the `renovate-repair` workflow wakes up, one agent run of 5 to 15 minutes.
+- Either a fix commit by `renovate-repair[bot]` and a comment "Commit pushed", or an inline review comment on the manifest line explaining why it escalated. Framework majors and GitHub Actions bumps should escalate.
+- `gh aw audit <run-id>` shows what the agent did. A run that ends in `report_incomplete` opens an issue, read its reason.
+
+Do not trigger agent runs yourself without telling the user, each costs money (roughly 40 to 360 AIC).
+
+## What to report back
+
+Findings table, the changes you made (as a branch or pull request), the user's open steps and, after the test, what happened. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).

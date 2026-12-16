@@ -28,6 +28,16 @@ The setup only works safely if the repo meets this condition. Fix it first, then
 
 - **No infrastructure deployments (and no secrets) in the CI workflow that runs on `renovate/**`.** The agent wakes on the build's result and reproduces it locally with `build_cmd`. A deploy step can't be reproduced, a missing cloud credential looks like broken code, and every push to a Renovate branch (including the agent's fix commits) would roll out unreviewed dependency updates. Split the pipeline: a `ci` workflow that only installs, tests and builds, and the deploy workflows restricted to `main` (`on: push: branches: [main]`).
 
+## Onboard a repo with an agent
+
+Open Claude Code (or another coding agent) in a clone of the repo and paste:
+
+```
+Fetch https://raw.githubusercontent.com/jonashackt/renovate-repair/main/docs/onboarding.md and follow it to onboard this repository to renovate-repair.
+```
+
+The agent inspects the repo, reports what is missing, proposes the changes and waits. Credentials and settings that need the web UI stay with you. The manual checklist below is what it follows.
+
 ## Use it in your repo
 
 What a repo needs (details are worked out in the plan):
