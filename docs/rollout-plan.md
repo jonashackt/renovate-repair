@@ -159,6 +159,8 @@ As of 2026-12-16: `docs/onboarding.md` is written, the README links to it via ra
 
 Acceptance test: a fresh session without context in `microservice-api-spring-boot` must find the four findings above (publish on every push, unprotected `main`, old `renovate.json`, red PRs #95/#91/#103) and propose the task list of phase B2, without committing and without touching credentials.
 
+Acceptance test result (2026-12-16): passed. The fresh session found all four findings and proposed the task list of phase B2 (variant a), without committing and without asking for credentials. It also found two things the plan had not listed: without the fix every repair commit of the agent would publish an image too, and #82 (`@pulumi/aws` v7) is green although the build does not check `deployment/`, so it proposed the `packageRules` exception. It chose `stack: maven` only and left `deployment/` out to avoid the untested `maven,npm` combination. The one gap it hit: the guide did not say what to do when the default branch is not protected yet (push directly or pull request). Added to `docs/onboarding.md`.
+
 ### Phase C: later
 
 `spring-boot-vuejs` (stack `maven,npm`) deliberately comes last, clarify base and backlog first. The repos from phase B2 come before it.

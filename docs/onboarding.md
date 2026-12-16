@@ -7,7 +7,7 @@ Read the [README](https://raw.githubusercontent.com/jonashackt/renovate-repair/m
 ## Rules for you
 
 - Inspect first, change nothing until the user has seen your findings and your plan and agreed.
-- Never commit or push without asking. If the default branch is protected (or will be), work on a branch and open a pull request. Otherwise push to the default branch only after the user said so.
+- Never commit or push without asking. If the default branch is already protected, work on a branch and open a pull request. If it is not protected yet, ask the user whether to push directly or to use a pull request. Pushing directly is fine for a small change, the user then sets the ruleset afterwards (step 5). Do not push anything before the user answered.
 - Credentials and UI steps are the user's, see step 5. Tell them exactly what to set, then wait. Do not probe for secrets (no `gh secret list`).
 - Do not invent facts about the repo. If a check fails or a value is unclear, say so and ask.
 - Keep changes small. Do not refactor workflows beyond what step 4 requires.
