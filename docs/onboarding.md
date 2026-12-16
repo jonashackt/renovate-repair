@@ -8,10 +8,10 @@ Read the [README](https://raw.githubusercontent.com/jonashackt/renovate-repair/m
 
 - Inspect first, change nothing until the user has seen your findings and your plan and agreed.
 - Never commit or push without asking.
-- **The branch ruleset comes before your changes.** Ask the user to set it (step 5, item 1) and wait until they confirm. Then make all changes on a branch and open a pull request, so the build check runs on them before they reach the default branch. Do this even if the user is a bypass actor of the ruleset, which would let your token push straight to the default branch: the ruleset does not hold you back, this rule does. Only push directly if the user explicitly tells you to after you pointed this out.
-- Credentials and UI steps are the user's, see step 5. Tell them exactly what to set, then wait. Do not probe for secrets (no `gh secret list`).
+- **The branch ruleset comes before your changes.** Ask the user to set it (step 4, item 1) and wait until they confirm. Then make all changes on a branch and open a pull request, so the build check runs on them before they reach the default branch. Do this even if the user is a bypass actor of the ruleset, which would let your token push straight to the default branch: the ruleset does not hold you back, this rule does. Only push directly if the user explicitly tells you to after you pointed this out.
+- Credentials and UI steps are the user's, see step 4. Tell them exactly what to set, then wait. Do not probe for secrets (no `gh secret list`).
 - Do not invent facts about the repo. If a check fails or a value is unclear, say so and ask.
-- Keep changes small. Do not refactor workflows beyond what step 4 requires.
+- Keep changes small. Do not refactor workflows beyond what step 5 requires.
 
 ## Step 1: Inspect (read only)
 
@@ -45,7 +45,7 @@ Give the user a short table with these checks and your result for each:
 | Renovate config | `automerge: true`, `automergeType: "pr"`, `gitIgnoredAuthors` for the bot, `rebaseWhen: "conflicted"`. |
 | Red Renovate PRs | List them with the failing job. They are the test cases for step 6. |
 
-Then list what you propose to change (step 4) and what the user has to do (step 5). Stop and wait for agreement and for the user's confirmation that the ruleset is in place.
+Then list what the user has to do first (step 4) and what you propose to change (step 5). Stop and wait for agreement and for the user's confirmation that step 4 is done.
 
 ## Step 3: Decide the parameters
 
@@ -61,7 +61,19 @@ Use the command CI really runs. Other values:
 - `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.
 - Maven support is untested so far. Tell the user that, and note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
 
-## Step 4: Changes in the repo (on a branch, as a pull request)
+## Step 4: What the user does first
+
+Print this list and wait for the user to confirm every item. You must not do these yourself, and you start with step 5 only after the confirmation. Reason: once the thin workflow is on the default branch, it runs after every build. Without the secrets and the app installation the first red Renovate PR makes it fail and gh-aw opens a failure issue before anything was repaired, and without the ruleset your own changes reach the default branch unchecked.
+
+1. **Branch ruleset** on the default branch (Settings > Rules > Rulesets): require a pull request with 0 approvals, require the build check by its job name, block force pushes, the owner as bypass. Full description in the README, "Protect the main branch".
+2. **Secrets** in the repo:
+   ```bash
+   gh secret set GHAPP_PRIVATE_KEY -R OWNER/REPO < ~/.config/renovate-repair/private-key.pem
+   gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
+   ```
+3. **Install the GitHub App `renovate-repair`** on the repo: Settings > Applications > Installed GitHub Apps > Configure > Repository access.
+
+## Step 5: Changes in the repo (on a branch, as a pull request)
 
 1. **Separate publish and deploy from branches.** On `renovate/**` nothing may be published or deployed. The smallest change is an `if: github.ref == 'refs/heads/<default>'` on the publish or deploy job and keeping the workflow name. The alternative is a new build-only `ci` workflow and restricting the other workflows with `on: push: branches: [<default>]`. Say which you chose and why. Manual workflows (`workflow_dispatch`) need no change.
 2. **`renovate.json`.** Aim for:
@@ -83,17 +95,7 @@ Use the command CI really runs. Other values:
    It creates `renovate-repair.lock.yml`, `.github/aw/` and `.gitattributes`. Commit them. Warnings about `engine.cooldown` and `privileged-checkout` are known and accepted. If `.github/aw/imports/jonashackt/renovate-repair/` has an older commit folder, delete it.
 5. Optional, for repos with a TypeScript infrastructure folder: a `tsc --noEmit` step in the build job inside that folder, with `typescript` as a devDependency there.
 
-## Step 5: What the user does
-
-Print this list and wait. You must not do these yourself. Item 1 (the ruleset) comes **before** step 4, items 2 and 3 can follow while the pull request is open, but the first agent run needs them.
-
-1. **Branch ruleset** on the default branch (Settings > Rules > Rulesets): require a pull request with 0 approvals, require the build check by its job name, block force pushes, the owner as bypass. Full description in the README, "Protect the main branch".
-2. **Secrets** in the repo:
-   ```bash
-   gh secret set GHAPP_PRIVATE_KEY -R OWNER/REPO < ~/.config/renovate-repair/private-key.pem
-   gh secret set ANTHROPIC_API_KEY -R OWNER/REPO
-   ```
-3. **Install the GitHub App `renovate-repair`** on the repo: Settings > Applications > Installed GitHub Apps > Configure > Repository access.
+When the pull request is ready, the user merges it. After the merge the setup is live.
 
 ## Step 6: Verify
 
