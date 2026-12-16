@@ -157,14 +157,22 @@ What it tests: the parameters of a two-stack repo (both reference files read, un
 
 Configuration (untested, to confirm in the run):
 - Thin workflow: `stack: maven,npm`, `network.allowed: [java, node]`, `tools.bash: ["mvn:*", "npm:*", "node:*"]`, `protected_excludes: ["/pom.xml", "/deployment/package.json", "/deployment/package-lock.json"]`, `app_description` unchanged (no versions).
-- `build_cmd`: `mvn package --batch-mode --no-transfer-progress && npm --prefix deployment install && npm --prefix deployment exec tsc -- --noEmit`. The `--prefix` form avoids `cd`, which is not on the allowlist (not verified that it works for the agent).
+- `build_cmd`: `mvn package --batch-mode --no-transfer-progress && npm --prefix deployment install && npm --prefix deployment run typecheck`, with the script `"typecheck": "tsc --noEmit"` in `deployment/package.json`. The `--prefix` form avoids `cd`, which is not on the allowlist (not verified that it works for the agent). **Corrected in the pilot (2026-12-16):** the first version, `npm --prefix deployment exec tsc -- --noEmit`, runs `tsc` in the repo root, finds no `tsconfig.json`, prints the help and exits with 1. `--prefix` only selects the package, not the working directory. Two forms work: `... exec tsc -- --noEmit --project deployment`, or the `typecheck` script, which is the more robust one because the script runs inside `deployment/`.
 - Typecheck step in the build workflow the agent listens to (`build-and-test`), with `typescript` as devDependency inside `deployment/`. A red typecheck then wakes the agent, on purpose: that is the experiment.
 - `renovate.json`: the `deployment/**` rule only for majors (`matchUpdateTypes: ["major"]`, `automerge: false`), minor and patch merge on a green build. The deployment there is manual (`workflow_dispatch`), so a bad update only shows at the next deploy the user starts.
 - Ruleset: the build check stays the required check.
 
 Expected: PRs that fail only the typecheck wake the agent, most are migrations or peer conflicts (see #110 in the Nuxt repo) and end as an escalation comment, a few small ones may get a fix. Cost per red Pulumi PR roughly 45 to 125 AIC plus detection.
 
+Findings while starting the pilot (2026-12-16, session in `microservice-api-spring-boot`):
+- The `build_cmd` of the first table row did not work, see the correction above.
+- **The Pulumi project was already broken on `main`.** With a correct call `tsc --noEmit` reports two errors in `deployment/index.ts`: `createTargetGroup` no longer exists on `ApplicationLoadBalancer` and the container definition lacks `name`. `@pulumi/awsx` is 3.13.0, the code still uses the old API. The git log shows `renovate[bot]: Update dependency @pulumi/awsx to v3.13.0` on `main`, merged by the old automerge setup while only the Maven build was checked. Nobody noticed because the deployment is manual. Adding the typecheck as a required check on that base would have turned `main` red and blocked every pull request, also the Maven bumps. Lesson, now in `docs/onboarding.md`: run the infrastructure typecheck on the default branch first. A green typecheck proves the types, not the deployment, `pulumi preview` needs the user's tokens.
+- A nice real-world argument for the gate: without it a major bump of an infrastructure dependency merged silently and left the folder broken for later.
+- Local state of the session: `typescript` `^5.9.3` as devDependency in `deployment/` (`tsc` 5.9.3 accepts `moduleResolution: node`), the lock file drops `ts-node` 7.0.1 and `typescript` 3.8.3 (Pulumi ships its own `ts-node`, not checked against `pulumi preview`).
+- Decision of the user: the session first ports `index.ts` to the awsx 3 API until `tsc` is green, the user checks `pulumi preview`. Then the typecheck step and the rest follow.
+
 Tasks:
+- [ ] Port `deployment/index.ts` to the awsx 3 API (`tsc` green), the user checks `pulumi preview` with his tokens. Preferably its own pull request before the gate, so a problem in the preview does not block the pilot.
 - [ ] Session in `microservice-api-spring-boot` implements the configuration above (pull request, the user merges).
 - [ ] Recompile and check the lock file (both stacks, allowlists, `protected_files_path_exclude`).
 - [ ] Watch the first red Pulumi PR with `gh aw audit <run-id> -o /tmp/audit`: did the agent read both reference files, did `npm --prefix deployment ...` work on the allowlist, what did it cost.
