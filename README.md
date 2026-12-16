@@ -159,6 +159,18 @@ The gate is only as good as `ci`. Take automerge away from everything `ci` can't
 
 Package rules override the top-level setting, so this also holds for majors.
 
+## What it costs
+
+A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 39 AIC for the threat detection. How we measured it and bring it down step by step is written up in [docs/cost-reduction.md](docs/cost-reduction.md). So far:
+
+| Step | What | Status |
+|---|---|---|
+| 1 | A pre-step skips the agent when it already escalated on the pull request | built and tested offline, parked (it would also skip repairs of newer versions), see the doc |
+| 2 | Cap the credits per run | planned |
+| 3 | Prompt hygiene: shorter command output | planned |
+| 4 | Gather context before the agent starts | planned |
+| 5 | Try a cheaper model for agent and detection | planned |
+
 ## What's in this repo
 
 | Path | Purpose |
@@ -166,6 +178,7 @@ Package rules override the top-level setting, so this also holds for majors.
 | `shared/renovate-repair.md` | the shared, parameterised workflow part: tools, safe outputs, checkout, prompt. The consumer adds its build's `network.allowed` and `tools.bash` entries itself, gh-aw merges them with the fixed ones |
 | `skills/dependency-upgrade-repair/` | the skill: generic procedure plus per-stack references for npm, GitHub Actions and Maven |
 | `docs/github-app.md` | how to register the `renovate-repair` GitHub App, handle its private key and use it for many repos |
+| `docs/cost-reduction.md` | what a run costs, where the cost goes and the steps taken to bring it down, with the measured numbers |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
 
 ## Tests
