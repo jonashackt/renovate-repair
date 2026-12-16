@@ -1,6 +1,6 @@
 # npm
 
-Status: written from general npm knowledge, not yet confirmed on a real run. The first consumer is `microservice-ui-nuxt-js`.
+Status: confirmed on real runs in `microservice-ui-nuxt-js` (fixes for happy-dom 21 and Nuxt 4, an escalation for TypeScript 7) and for a `deployment/` folder in `microservice-api-spring-boot` (escalation for TypeScript 7).
 
 ## Reproduce
 
@@ -18,7 +18,7 @@ Status: written from general npm knowledge, not yet confirmed on a real run. The
 ## Lockfile
 
 - Edit `package.json` and let npm regenerate `package-lock.json`, never edit the lockfile by hand.
-- Keep the lockfile diff small. If `npm install` rewrites unrelated entries, the lockfile format or npm version differs from the one that produced it: say so in the escalation instead of committing a large diff.
+- Keep the lockfile diff small. If `npm install` rewrites the lockfile although your fix does not need a change there (the npm version in the sandbox differs from the one that produced it), revert it with `git checkout -- <path to package-lock.json>` before you commit, and mention it if it matters. Commit a lockfile change only when the fix itself requires it.
 
 ## Escalate rather than fix
 
@@ -28,4 +28,4 @@ Status: written from general npm knowledge, not yet confirmed on a real run. The
 
 ## Monorepo-ish layouts
 
-If a subfolder has its own `package.json` (for example `deployment/`), the update PR names the folder it touches. Run the commands there, and only if CI builds it.
+If a subfolder has its own `package.json` (for example `deployment/`), the update PR names the folder it touches. Run the commands there (`cd deployment && npm install` works), and only if CI builds it. In a repo with `stack: maven,npm` the failing CI step tells which part broke, read the log first.
