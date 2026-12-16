@@ -155,6 +155,17 @@ Package rules override the top-level setting, so this also holds for majors.
 
 `test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports. Whether `@v1` resolves remotely is only checked in a real consumer.
 
+## Keeping a repo up to date
+
+A repo runs the version that was last compiled, not the tag's current content. When this repo changes and `v1` moves, run `gh aw compile --approve` in the consumer and merge the result: it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`. The cache keeps one folder per commit, delete the old one. Nothing does this automatically yet and nothing warns about drift.
+
+## What to expect
+
+- A run costs roughly 40 to 360 AIC and takes 5 to 15 minutes. Fixes that need a major framework bump (a Nuxt major) are on the expensive end.
+- A fix the agent can't make ends as an inline review comment on the manifest line, for example when a package has no compatible release yet. The PR stays red and waits for you.
+- If a run reports `report_incomplete`, gh-aw opens an issue `[aw] renovate-repair: reported incomplete result`. That is a signal, not noise: the agent stopped on purpose instead of guessing.
+- `gh aw audit <run-id>` gives a readable report of a run (turns, tokens, tool calls, safe outputs). The raw agent log in the job is JSON.
+
 ## Why a separate repo and not a copy per repo
 
-`workflow_run` only fires in the repository that owns the build, so every repo needs its own small workflow file. Everything else is imported from here at a pinned tag, so an improvement to the prompt reaches all repos with a version bump instead of a hundred merges.
+`workflow_run` only fires in the repository that owns the build, so every repo needs its own small workflow file. Everything else is imported from here at a pinned tag, so the prompt, the guardrails and the skill live in one place and are fixed once, instead of being maintained in a hundred copies. Each repo still picks up a new version by recompiling, see above.

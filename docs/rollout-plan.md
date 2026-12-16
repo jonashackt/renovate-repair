@@ -1,6 +1,6 @@
 # Renovate-Repair für andere Repos nutzbar machen
 
-Stand: 2026-12-11. Status: **Phase A abgeschlossen (2026-12-11), Tag `v1` gesetzt (am 2026-12-11 nach der Secret-Umbenennung und der Zähler-Änderung versetzt). Phase B (Nuxt-Repo) ist eingerichtet und lief zweimal Ende-zu-Ende, siehe "Ergebnisse Phase B". Offen: Verhalten des neuen Versuchszählers bei einem Rebase.** Die geteilten Teile kommen in dieses Repo (`jonashackt/renovate-repair`, öffentlich, Branch `main`, enthält bisher nur `LICENSE`). Erster Konsument ist `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` bleibt unverändert als Ein-Repo-Beispiel. `spring-boot-vuejs` bewusst später.
+Stand: 2026-12-16. Status: **Phase A und B abgeschlossen, das Setup läuft im Nuxt-Repo Ende-zu-Ende (Reparatur, Eskalation per Inline-Kommentar, Automerge). `v1` zeigt auf `52df441`. Offen sind Haltbarkeit des Versuchszählers bei einem echten Rebase, ein Drift-Check für Lock-Dateien und Phase C.** Die geteilten Teile liegen in diesem Repo (`jonashackt/renovate-repair`, öffentlich, Branch `main`). Erster Konsument ist `jonashackt/microservice-ui-nuxt-js`. `github-agentic-workflows` bleibt unverändert als Ein-Repo-Beispiel. `spring-boot-vuejs` bewusst später.
 
 Dieses Dokument wurde am 2026-12-11 aus dem Tutorial-Repo hierher kopiert und ist ab jetzt hier maßgeblich. Eine eventuelle Kopie im Tutorial (`docs/renovate-repair-rollout-plan.md`) ist veraltet. Die Vorlagen (`skill-pr-reviewer.md`, `maven-dependency-upgrade-review`) liegen weiter im Tutorial-Repo unter `/home/jonashackt/dev/github-agentic-workflows`.
 
@@ -8,7 +8,7 @@ Dieses Dokument wurde am 2026-12-11 aus dem Tutorial-Repo hierher kopiert und is
 
 1. Dieses Dokument lesen. Die Entscheidungen zu Ablageort und Name hat der Nutzer bestätigt, alle anderen Zeilen der Tabelle sind Annahmen des Assistenten und sollten bei Zweifel kurz abgeglichen werden.
 2. Aktuellen Stand prüfen, nicht diesem Dokument glauben: `git log --oneline -10` in beiden Repos, `gh repo view jonashackt/renovate-repair`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`.
-3. Mit Phase A beginnen (Aufgabenliste unten). Alle Befehle zum Nachprüfen der Fakten stehen bei den Fakten.
+3. Phase A und B sind erledigt. Weiter mit den offenen Punkten unten und Phase C. Alle Befehle zum Nachprüfen der Fakten stehen bei den Fakten.
 4. Nutzer arbeitet Deutsch, README und Code-Kommentare sind Englisch. Er will Änderungen erst nach Bestätigung committen und pusht direkt auf `main`.
 
 ## Ziel
@@ -117,6 +117,9 @@ Dann:
 - **Zweiter Lauf auf #75 nach dem Rebase (mit Kommentar-Zähler):** Der Agent las die Kommentare, reproduzierte den Build und patchte `node_modules/vitest`, um einen Fehler auszugeben. Nach rund 10 Minuten endete er ohne Push, Kommentar und `noop` (`success`, keine Spur im PR). Der Zähler war damit nur teilweise geprüft (keine Schleife, aber auch keine sichtbare Entscheidung). Gegenmaßnahme: Prompt verlangt immer genau ein Ergebnis, ein Zeitlimit von etwa 8 Minuten bis zur Eskalation und verbietet Änderungen unter `node_modules/`.
 - **Dritter Lauf auf #75 (nach #92):** Der Agent schrieb nach rund 5 Minuten eine saubere Eskalation (`@nuxt/test-utils` 3.23.0 unterstützt Nuxt 4 nicht, `package.json:19`). Sie kam aber nie im PR an: `Target is "triggering" but not running in pull request context, skipping review comment creation`. `create-pull-request-review-comment` brauchte wie der Push `target: "*"`, weil es bei `workflow_run` keinen auslösenden PR gibt. Behoben in der Shared-Datei. Der zweite Lauf (16:28) endete vermutlich aus demselben Grund spurlos, das ist nicht geprüft. Da der Kommentar fehlte, kann auch der Zähler (Eskalation = `noop`) in diesen Läufen nicht gegriffen haben.
 - **Vierter Lauf auf #75 (`48856072457`):** Der Agent meldete `report_incomplete` (gh-aw legte Issue #99 an, `conclusion`-Job rot, rund 45 AIC): 2 von 3 PR-Kommentaren seien "hidden by integrity policy". Das waren die eigenen Kommentare von `renovate-repair[bot]`. Ursache: `tools.github.min-integrity: approved` blendet sie aus, weil nur `renovate[bot]` in `trusted-users` stand. Der Kommentar-Zähler konnte dadurch nicht zuverlässig funktionieren. Behoben mit `renovate-repair[bot]` in `trusted-users`. Zuvor war ein Lauf (`48835749757`) durchgekommen, mit zwei `integrity_filter`-Treffern im Audit. Wirkung ungetestet.
+- **Erste Eskalation im PR (#110, TypeScript 7, 2026-12-13):** Der Agent lief, prüfte selbst die Registry und schrieb einen Inline-Kommentar an `deployment/package.json:6`: `@pulumi/pulumi@3.280.0` verlangt `typescript < 7`, es gibt keine kompatible Version. Der PR blieb rot. Damit ist `target: "*"` für Kommentare belegt.
+- **#75 (Nuxt 4) Ausgang:** Renovate mergte ihn am 2026-12-13 selbst, nachdem `ci` nach Nachbar-Updates grün war. Die Fixes des Agenten (zwei Läufe, zusammen rund 490 AIC) wurden durch Rebases verworfen. Der Zähler über Kommentare hat nie gegriffen, weil die Kommentare bis zum Fix von `trusted-users` ausgeblendet waren, ein Test über einen echten späteren Rebase steht aus.
+- **Neu kompilieren:** Das passiert bisher nur von Hand (lokal, per PR im Konsumenten). Ein neues `v1` erreicht ein Repo erst nach `gh aw compile --approve`. Es gibt keinen Drift-Check.
 - **Remote-Auflösung:** `@v1` für Import und Skill lösen sich im Konsumenten auf (Kompilieren ok, Laufzeit ok).
 - `rebaseWhen: "conflicted"` verhindert nur Rebases wegen "behind", nicht bei echten Konflikten.
 
@@ -136,12 +139,12 @@ Dann:
 - [ ] Funktioniert `gh aw update` für Repos eines persönlichen Accounts?
 - [ ] Gibt es ein Limit für Agent-Läufe pro Tag in gh-aw? Sonst weckt jeder rote PR einen Lauf. Bekannt ist nur die tägliche AIC-Schranke (5000 laut Logs).
 - [ ] Sind `package.json` und `package-lock.json` in `protected_excludes` vertretbar? Lockfile-Änderungen sind sensibler als `pom.xml`.
-- [ ] Ursache der roten Nuxt-PRs (Logs lesen).
+- [x] Ursache der roten Nuxt-PRs: Renovate scheiterte beim Lockfile-Update (`EALLOWREMOTE`), dazu Peer-Konflikte (happy-dom 21, Nuxt 4, TypeScript 7) und der rote Pulumi-Deploy (AWS-ACL-Fehler, ungeklärt, unabhängig vom Agenten).
 - [ ] Bestätigung der übrigen Annahmen in der Entscheidungstabelle (Architektur, Client-ID in der Shared-Datei, ein generischer Skill, Sichtbarkeit öffentlich).
-- [ ] Lösen sich Remote-Imports und Remote-Skills aus einem **öffentlichen** Repo ohne Token auf, sowohl beim Kompilieren als auch zur Laufzeit im Konsumenten? Das ist die erste Prüfung nach dem Tag `v1`.
+- [x] (Ja, siehe Ergebnisse Phase B) Lösen sich Remote-Imports und Remote-Skills aus einem **öffentlichen** Repo ohne Token auf, sowohl beim Kompilieren als auch zur Laufzeit im Konsumenten? Das ist die erste Prüfung nach dem Tag `v1`.
 - [ ] Reichen `npm:*` und `node:*` als Bash-Allowlist, oder braucht der Build `npx`?
-- [ ] Modus "andere PRs reviewen" (`pull_request: ready_for_review`) weglassen? Empfehlung ja, siehe Entscheidungstabelle.
-- [ ] Sind `permissions:` und `timeout-minutes` wirklich nicht importierbar? Die Doku sagt es für `permissions` (nur geprüft), für `timeout-minutes` habe ich nichts gefunden. Beim ersten Kompilieren prüfen.
+- [x] (weggelassen) Modus "andere PRs reviewen" (`pull_request: ready_for_review`) weglassen? Empfehlung ja, siehe Entscheidungstabelle.
+- [x] (beides bleibt im dünnen Workflow, so läuft es) Sind `permissions:` und `timeout-minutes` wirklich nicht importierbar? Die Doku sagt es für `permissions` (nur geprüft), für `timeout-minutes` habe ich nichts gefunden. Beim ersten Kompilieren prüfen.
 - [x] (erledigt, `automergeType` ist `"pr"`) Legt Renovate bei `automergeType: "branch"` einen PR an, sobald der Branch rot ist? Der Agent findet den PR über den Branch-Namen und braucht ihn. Am roten PR #83 oder #82 im Nuxt-Repo beobachten.
 
 ## Erwartungen und bekannte Warnungen
@@ -171,3 +174,5 @@ Harmlose Meldungen, die keine Fehler sind:
 - [ ] Endet der Agent nach der Prompt-Änderung immer mit Push, Kommentar oder `noop`? An einem roten Renovate-PR beobachten.
 - [ ] **Option, vertagt:** Lesbares Agent-Transkript. Der Schritt `Execute Claude Code CLI` gibt Roh-JSON aus. Heute hilft `gh aw audit <run-id>` (Bericht mit Turns, Tokens, AIC, Tool-Aufrufen, Safe-Outputs) und der Ordner mit `agent-session.jsonl`, `agent-stdio.log`, `aw-prompts/prompt.txt`. Idee A: lokales Skript `tools/transcript.py`, das `agent-session.jsonl` in Markdown umwandelt (kein Risiko). Idee B: Post-Schritt in der Shared-Datei, der das Markdown an `$GITHUB_STEP_SUMMARY` hängt. Offen für B: gibt es ein importierbares `post-steps:`, unter welchem Pfad liegt die Session-Datei im Job, und wird das Transkript in einem öffentlichen Repo ausreichend von Secrets bereinigt?
 - [ ] **Option, vertagt:** Kosten senken. Der Audit von Lauf `48835749757` (Nuxt 4, 55 Turns, 3,27 Mio Tokens, rund 124 AIC) nennt rund 96 % der Turns als Datensammeln, das sich per Frontmatter-`steps:` (vor dem Agenten, Ausgabe nach `/tmp/gh-aw/agent/`) deterministisch erledigen ließe, zum Beispiel Versions-Lookups und der Build-Log.
+- [ ] **Drift-Check für Lock-Dateien:** Nichts prüft, ob die Lock-Datei im Konsumenten zum aktuellen `v1` passt. Optionen: Compile-Prüfung in der CI des Konsumenten (rot bei Diff), ein zeitgesteuerter Workflow, der neu kompiliert und einen PR öffnet (braucht Schreibrechte), oder `gh aw update` / Org-Rollout. Bei einem Repo von Hand vertretbar, spätestens beim zweiten Repo klären.
+- [ ] Haben `npx`-Aufrufe des Agenten (`npx vitest run ...`) funktioniert oder wurden sie von der Bash-Allowlist abgelehnt? Im Audit von Lauf `48835749757` taucht `npx` auf.
