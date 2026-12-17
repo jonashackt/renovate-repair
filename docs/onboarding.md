@@ -104,6 +104,8 @@ Print this list and wait for the user to confirm every item. You must not do the
    - Only a gate, the agent stays out: put the step into its own workflow and make its job a required check in the ruleset. A red result then does not wake the agent, which could not fix it anyway if it has no toolchain for that folder.
    Then loosen the `deployment/**` rule from item 2 above by update type: keep `"automerge": false` only for majors (`"matchUpdateTypes": ["major"]`) when the deployment is manual (`workflow_dispatch`), because a bad update then only shows at the next deploy that the user starts. Keep the whole folder manual when every push to the default branch deploys.
 
+6. Optional, ask first: the `renovate-repair` badge for the README, snippet in the README of `renovate-repair`, section "Show that your repo uses it". Fill in the owner, repo and default branch, and check that the badge renders.
+
 When the pull request is ready, the user merges it. After the merge the setup is live.
 
 ## Step 6: Verify

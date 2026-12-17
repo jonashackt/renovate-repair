@@ -202,7 +202,7 @@ Tasks:
 - [ ] Recompile and check the lock file (both stacks, allowlists, `protected_files_path_exclude`).
 - [x] Watch the first red Pulumi PR with `gh aw audit <run-id> -o /tmp/audit`: done for #111, see the second run above (read only `npm.md`, `npm` in `deployment/` works, 36 AIC).
 - [ ] Write the result into `references/npm.md` and `references/maven.md` (what a two-stack repo needs) and into `docs/onboarding.md` (drop "pilot, untested" or correct it).
-- [ ] Consider the same loosening (majors only) in the Nuxt repo, where `deployment/**` is fully manual today. There every push to `main` deploys, so decide separately.
+- [x] Same loosening (majors only) in the Nuxt repo, decided by the user on 2026-12-17 although every push to `main` deploys there (`matchFileNames` + `matchManagers: ["npm"]` + `matchUpdateTypes: ["major"]`, pull request #123): the manual work for every Pulumi minor and patch update was too much. The accepted risk: an update passes the typecheck and breaks `pulumi up`, then `main` holds it until someone fixes it (as with #84 in December). Observe how often that happens.
 
 ### Option, open: onboarding guide for an agent
 
