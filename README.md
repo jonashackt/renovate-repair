@@ -73,7 +73,7 @@ What a repo needs (details are worked out in the plan):
    name: renovate-repair
    description: Repair red Renovate pull requests
    on:
-     bots: ["renovate[bot]"]
+     bots: ["renovate[bot]", "renovate-repair[bot]"]
      workflow_run:
        workflows: ["ci"]
        types: [completed]
@@ -115,7 +115,7 @@ What a repo needs (details are worked out in the plan):
 
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
-   The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.
+   `renovate-repair[bot]` belongs into `bots` as well: the build that follows the agent's own push is started by the bot, and without it in the list the workflow does not wake the agent again, so a second repair attempt can never happen (the attempt counter stops loops). The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.
 6. **Branch protection** on `main`, requiring the `ci` check, so Renovate only merges green PRs. See [below](#protect-the-main-branch).
 
 ### Protect the main branch

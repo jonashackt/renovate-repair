@@ -2,7 +2,7 @@
 name: renovate-repair
 description: Test consumer, compiled in CI to check that the shared file still builds
 on:
-  bots: ["renovate[bot]"]
+  bots: ["renovate[bot]", "renovate-repair[bot]"]
   workflow_run:
     workflows: ["ci"]
     types: [completed]
