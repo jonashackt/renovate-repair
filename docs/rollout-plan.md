@@ -244,6 +244,8 @@ Analysis and levers: see the open point "Reduce costs". One step at a time, each
 - [ ] **Step 5: cheaper model** for the agent and for the detection (`safe-outputs.threat-detection.engine`, `max-ai-credits`). A/B on the same kind of red PR, compare with `gh aw audit`. Do not disable detection.
 - [ ] Re-measure with `gh aw logs --json` after the steps and write the before and after numbers into `docs/cost-reduction.md`.
 
+Lesson from a fourth onboarding (`spring-boot-openapi-kong`, 2026-12-17): the optional badge step was in the guide as item 6 at the end of step 5 ("Optional, ask first") and the session skipped it silently, the user had to ask. First I misjudged this as good behaviour, it was the guide that failed: a line like that disappears in a step full of mandatory work and nothing makes the omission visible. Fix: the optional extras (badge, typecheck for infrastructure folders) are a fixed list in the findings report of step 2 with a yes or no per line, and "What to report back" names every extra with its outcome, a missing line counts as a defect.
+
 ### Phase C: later
 
 `spring-boot-vuejs` (stack `maven,npm`) deliberately comes last, clarify base and backlog first. The repos from phase B2 come before it.

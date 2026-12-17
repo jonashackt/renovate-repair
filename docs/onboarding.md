@@ -47,7 +47,14 @@ Give the user a short table with these checks and your result for each:
 | Renovate config | `automerge: true`, `automergeType: "pr"`, `gitIgnoredAuthors` for the bot, `rebaseWhen: "conflicted"`. |
 | Red Renovate PRs | List them with the failing job. They are the test cases for step 6. |
 
-Then list what the user has to do first (step 4) and what you propose to change (step 5). Stop and wait for agreement and for the user's confirmation that step 4 is done.
+Then list what the user has to do first (step 4) and what you propose to change (step 5).
+
+**Optional extras. Put this list into your report and ask for a yes or no on every line, do not decide for the user and do not drop a line silently:**
+
+1. The `renovate-repair` badge for the README (snippet in the README of `renovate-repair`, section "Show that your repo uses it").
+2. Only if the repo has a TypeScript infrastructure folder (for example Pulumi in `deployment/`): the typecheck step and the looser `renovate.json` rule from step 5, item 5. Say whether the typecheck passes on the default branch today.
+
+Stop and wait for agreement, the answers to the extras and the user's confirmation that step 4 is done.
 
 ## Step 3: Decide the parameters
 
@@ -104,9 +111,7 @@ Print this list and wait for the user to confirm every item. You must not do the
    - Only a gate, the agent stays out: put the step into its own workflow and make its job a required check in the ruleset. A red result then does not wake the agent, which could not fix it anyway if it has no toolchain for that folder.
    Then loosen the `deployment/**` rule from item 2 above by update type: keep `"automerge": false` only for majors (`"matchUpdateTypes": ["major"]`) when the deployment is manual (`workflow_dispatch`), because a bad update then only shows at the next deploy that the user starts. Keep the whole folder manual when every push to the default branch deploys.
 
-6. Optional, ask first: the `renovate-repair` badge for the README, snippet in the README of `renovate-repair`, section "Show that your repo uses it". Fill in the owner, repo and default branch, and check that the badge renders.
-
-When the pull request is ready, the user merges it. After the merge the setup is live.
+Implement the optional extras the user accepted in step 2. When the pull request is ready, the user merges it. After the merge the setup is live.
 
 ## Step 6: Verify
 
@@ -119,4 +124,4 @@ Do not trigger agent runs yourself without telling the user, each costs money (r
 
 ## What to report back
 
-Findings table, the changes you made (as a branch or pull request), the user's open steps and, after the test, what happened. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).
+Findings table, the changes you made (as a branch or pull request), the user's open steps and, after the test, what happened. Name every optional extra from step 2 with its outcome: offered and accepted, offered and declined, or not applicable. A missing line is a defect of the onboarding. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).
