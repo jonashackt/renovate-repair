@@ -132,18 +132,21 @@ That's it, your `main` branch should be protected.
 
 Renovate's `automergeType` matters here. With `"branch"` Renovate pushes straight to `main` without a PR, which a rule requiring pull requests blocks (not tested, usual GitHub logic). Switch it to `"pr"` in `renovate.json` then.
 
-### Let Renovate automerge everything the CI can test
+### Let Renovate automerge what the CI can test, and review the majors
 
-The point of the agent is that you don't have to look at each Renovate PR. So turn automerge on generally, majors included, instead of the common `"major": { "automerge": false }`:
+The point of the agent is that you don't have to fix each Renovate PR. Turn automerge on for minor and patch updates and keep it off for majors:
 
 ```json
 {
   "automerge": true,
-  "automergeType": "pr"
+  "automergeType": "pr",
+  "major": { "automerge": false }
 }
 ```
 
-The gates are the required `ci` check and the agent. A major that breaks the build gets a fix, or an escalation comment if it needs a real migration. An escalated PR stays red and isn't merged, so it waits for you.
+The gates for minor and patch updates are the required `ci` check and the agent: a break gets a fix, or an escalation comment if it needs more than a small change, and an escalated PR stays red and isn't merged.
+
+Majors are different. A framework major merged without anybody looking is a lot to hand over to a bot, especially in a project that other people use. So by default they wait for you: the agent still repairs them as far as it can, and what is left for you is a review and one click. If you trust your tests and want majors to merge on their own as well, drop the `major` rule.
 
 The gate is only as good as `ci`. Take automerge away from everything `ci` can't really test, for example infrastructure code that is only exercised by a deployment on `main`, with a `packageRules` entry:
 
@@ -158,7 +161,7 @@ The gate is only as good as `ci`. Take automerge away from everything `ci` can't
 ]
 ```
 
-Package rules override the top-level setting, so this also holds for majors.
+Package rules override the top-level setting.
 
 ### Show that your repo uses it
 
