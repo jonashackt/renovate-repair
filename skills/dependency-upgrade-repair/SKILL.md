@@ -18,8 +18,20 @@ Stack specific details live in `references/`. Read the file for the repository's
 
 - Reproduce with the command CI uses. Run each part of it on its own.
 - Make the smallest change that fixes the failure (renamed API, moved package, changed option). Never delete, skip or weaken tests to get a green build.
-- Do not attempt migrations. A framework major that needs a rewrite (new config format, removed APIs across many files) is an escalation, not a fix.
+- Migrations follow the migration policy named in your instructions, see the section "Migrations" below. Without a policy, or for patch and minor updates, do not attempt them.
 - Make at most 2 repair attempts per pull request. Each failed attempt costs a CI run and hides the real cause behind more commits. Count your own earlier comments on the pull request, not commits: Renovate rebases its branch and drops your commits, but the comments stay.
+
+## Migrations
+
+Your instructions state the migration policy of this repository: `never` or `majors`.
+
+- **`never`, and always for patch and minor updates:** do not attempt migrations. A framework major that needs a rewrite (new config format, removed APIs across many files) is an escalation, not a fix. These updates can be merged without a human looking at them.
+- **`majors`, for a major update only:** a human reviews and merges major updates in this repository, so you may attempt a bounded migration.
+  1. Read the migration guide of the new major before you change anything.
+  2. Try the cheap steps first and rebuild after each one: an explicit dependency that the new starter no longer pulls in, renamed packages or imports, renamed properties, removed APIs with a documented replacement, changed starter coordinates. Run the build again before you decide that it is a rewrite.
+  3. Stay inside the limits. Count the edits that need thought, at most about 10 of them. A mechanical rename that is the same everywhere (a package or import replaced in many files) does not count, however many files it touches. Also: 2 repair attempts (pushed fixes), about 20 minutes and the credit budget of the run. A new configuration format, an architecture change or a rewrite of a whole layer is out of bounds.
+  4. Push only a fix that is as green as the sandbox can show. Rebuild after each step. If the tests need something the sandbox does not have (Docker, Testcontainers, a database), prove that everything compiles with `mvn test-compile` or the equivalent as a command line option, never by changing the build files, and say in your comment that the tests run only in CI. If you cannot get it to compile, escalate with a concrete plan: what you changed and tried, which errors remain, which steps of the migration guide are still open.
+  5. Say in your comment that this was a migration and which steps you took, so the reviewer can follow it.
 
 ## GitHub Actions bumps
 
@@ -27,7 +39,7 @@ You cannot change `.github/`: gh-aw protects it so that the agent cannot alter t
 
 ## Escalating
 
-Escalate when the cause is unclear after reading the log and the release notes, after 2 attempts, when the fix would touch `.github/`, or when the update is a migration. Do not guess. Leave a review comment on the most relevant diff line (usually the bumped line in the manifest) with the exact failing command or error and what you already tried. A human reads this instead of the full log, so make it specific enough to act on.
+Escalate when the cause is unclear after reading the log and the release notes, after 2 attempts, when the fix would touch `.github/`, or when the update is a migration that the policy does not allow. Do not guess. Leave a review comment on the most relevant diff line (usually the bumped line in the manifest) with the exact failing command or error and what you already tried. A human reads this instead of the full log, so make it specific enough to act on.
 
 ## Scope
 
