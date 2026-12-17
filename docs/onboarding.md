@@ -99,6 +99,7 @@ Print this list and wait for the user to confirm every item. You must not do the
      "major": { "automerge": false }
    }
    ```
+   Add a `packageRules` entry with `"matchFileNames": [".github/workflows/*.lock.yml"]` and `"enabled": false`: the lock file of the workflow is generated, a recompile resets what Renovate changes in it, and without the rule every release of `github/gh-aw-actions` becomes a pull request that merges unseen (a ping-pong with `gh aw compile`).
    Keep (or add) the `"major": { "automerge": false }` rule: majors are reviewed and merged by a human, the agent repairs them as far as it can. Only remove it if the user says explicitly that majors should merge on their own. Keep other settings the user has. Add a `packageRules` entry with `"matchFileNames": ["deployment/**"]`, `"matchManagers": ["npm"]` and `"automerge": false` for infrastructure code that the build does not really test (for example Pulumi), and mention it to the user. `gitIgnoredAuthors` is not optional: without it Renovate marks the agent's fix as a manual edit and stops merging.
 3. **Thin workflow** `.github/workflows/renovate-repair.md`. Copy the YAML from the README, "Use it in your repo", item 5, and set the values from step 3. Keep the concurrency key and the `if:` exactly as they are in the README, and keep both bots in `on.bots` (`renovate[bot]` and `renovate-repair[bot]`): without the second one a build that follows the agent's own push does not wake the agent again.
 4. **Compile.** Needs the gh-aw extension (`gh extension install github/gh-aw`):
