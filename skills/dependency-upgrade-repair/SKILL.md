@@ -16,7 +16,7 @@ Stack specific details live in `references/`. Read the file for the repository's
 
 ## Fixing a broken build
 
-- Reproduce with the command CI uses. Run each part of it on its own.
+- Reproduce with the command CI uses. Run each part of it on its own. When a part cannot run in the sandbox (tests that need Docker or services), do not guess from the part that does run: fetch the log of the failed CI job with the GitHub Actions tools and read the real error.
 - Make the smallest change that fixes the failure (renamed API, moved package, changed option). Never delete, skip or weaken tests to get a green build.
 - Migrations follow the migration policy named in your instructions, see the section "Migrations" below. Without a policy, or for patch and minor updates, do not attempt them.
 - Make at most 2 repair attempts per pull request. Each failed attempt costs a CI run and hides the real cause behind more commits. Count your own earlier comments on the pull request, not commits: Renovate rebases its branch and drops your commits, but the comments stay.
