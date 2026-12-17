@@ -5,4 +5,4 @@ test/consumer-npm/*.lock.yml
 .gitattributes
 
 # gh aw audit and gh aw logs download here by default
-.github/aw/logs/
+**/.github/aw/logs/

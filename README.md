@@ -115,7 +115,7 @@ What a repo needs (details are worked out in the plan):
 
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
-   The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default.
+   The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.
 6. **Branch protection** on `main`, requiring the `ci` check, so Renovate only merges green PRs. See [below](#protect-the-main-branch).
 
 ### Protect the main branch
@@ -152,6 +152,7 @@ The gate is only as good as `ci`. Take automerge away from everything `ci` can't
   {
     "description": "Only a typecheck covers these, so merge by hand",
     "matchFileNames": ["deployment/**"],
+    "matchManagers": ["npm"],
     "automerge": false
   }
 ]
