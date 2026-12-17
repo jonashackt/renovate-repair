@@ -195,7 +195,46 @@ A repo runs the version that was last compiled, not the tag's current content. W
 - A run costs roughly 40 to 360 AIC and takes 5 to 15 minutes. Fixes that need a major framework bump (a Nuxt major) are on the expensive end.
 - A fix the agent can't make ends as an inline review comment on the manifest line, for example when a package has no compatible release yet. The PR stays red and waits for you.
 - If a run reports `report_incomplete`, gh-aw opens an issue `[aw] renovate-repair: reported incomplete result`. That is a signal, not noise: the agent stopped on purpose instead of guessing.
-- `gh aw audit <run-id>` gives a readable report of a run (turns, tokens, tool calls, safe outputs). The raw agent log in the job is JSON.
+
+## See what the repair agent actually did
+
+You don't have to dig through raw JSON logs to understand what the agent did or why it couldn't fix a Renovate PR.
+
+Open the `renovate-repair` workflow run in the GitHub Actions UI of your repository, go to the **Summary** page and expand the **Unified session** section. The interesting parts are:
+
+- **Session overview**: model, execution time, turns, token usage, costs and tool statistics.
+- **Conversation**: the actual agent messages, shell commands, MCP tool calls and their results, in a human-readable, CLI-style format.
+- **Full timeline**: detailed execution events, including network access, MCP gateway filtering, model usage, threat detection and safe outputs.
+
+![](docs/gh-aw-agent-summary-unified-session-conversation.png)
+
+This is especially helpful when the agent escalates a PR instead of pushing a fix. You can follow how it investigated the failing build, what it tried and why it decided that human intervention was needed. See this [example run](https://github.com/jonashackt/microservice-api-spring-boot/actions/runs/49854259962), where the agent identified an incompatible TypeScript peer dependency in Pulumi and left a review comment instead of forcing an unsafe dependency resolution.
+
+The Unified session view is provided by gh-aw itself, so no additional workflow configuration is needed when using a version that supports it.
+
+### Inspect a run locally
+
+If you prefer the terminal, `gh aw audit` gives you a structured report (turns, tokens, tool calls, safe outputs):
+
+```bash
+gh aw audit <run-id> -o /tmp/audit
+```
+
+Pass `-o` with a path outside the repo: by default the download goes to `.github/aw/logs/` in the current directory.
+
+You can also download the human-readable agent session as Markdown:
+
+```bash
+gh aw sessions download <run-id> --format markdown -o session.md
+```
+
+Or the machine-readable unified session for further analysis:
+
+```bash
+gh aw sessions download <run-id> -o session.jsonl
+```
+
+Outside the repository add `--repo <owner>/<repo>`. The `sessions` command is currently experimental, see the [gh-aw CLI documentation](https://github.github.com/gh-aw/setup/cli/) for details.
 
 ## Why a separate repo and not a copy per repo
 
