@@ -13,6 +13,14 @@ Status: **tested once.** Derived from the single-repo tutorial `jonashackt/githu
 - A version property was bumped in only one place (for example `rest-assured.version` used by several artifacts). Look for properties that appear more than once.
 - Patch and minor bumps of managed dependencies are normally safe. For majors read the upstream release notes first.
 
+## Finding a renamed or split artifact
+
+A new Spring Boot major renames and splits starters. Do not guess names, list the managed artifacts of the new version and search by keyword:
+
+- The Boot BOM `spring-boot-dependencies-<version>.pom` lists every managed artifact. Resolve it (`mvn help:effective-pom -Doutput=/tmp/effective-pom.xml` in the module, or fetch it with `mvn dependency:get`) and search it, for example `grep -i rabbit /tmp/effective-pom.xml`. On a Spring Boot 4.2.1 BOM the keyword `rabbit` finds `spring-boot-starter-rabbitmq`, `spring-boot-rabbitmq`, `spring-boot-starter-amqp-rabbitmq` and the matching `-test` starters, while `spring-boot-starter-rabbit` does not exist (checked on Maven Central, 2026-12-17).
+- The migration guide of the new major has a section on renamed starters. Search it for the old name.
+- `spring-boot-starter-amqp` in Boot 4 is the AMQP 1.0 starter. Classic RabbitMQ (`RabbitTemplate`, `@RabbitListener`) needs a RabbitMQ starter, and the auto configuration comes with the starter, not with `spring-rabbit` alone. Pick the starter named in the guide.
+
 ## Escalate rather than fix
 
 - Spring Boot major bumps that need a migration (Java baseline change, javax to jakarta, removed auto configuration).
