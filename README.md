@@ -102,6 +102,7 @@ What a repo needs (details are worked out in the plan):
      pull-requests: read
      actions: read
    timeout-minutes: 15
+   max-ai-credits: 600
    engine:
      id: claude
      model-catalog: false

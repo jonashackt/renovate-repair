@@ -68,7 +68,7 @@ Use the command CI really runs. Other values:
 - `app_description`: one short phrase **without version numbers**, for example "a Spring Boot Maven multi-module application (RabbitMQ microservices)". Versions you read today are what Renovate changes tomorrow, a stale number in the prompt misleads the agent. It reads the real versions from `pom.xml` or `package.json`.
 - `workflow_run.workflows`: the exact `name:` of the build workflow. It is matched literally.
 - The branch protection check is the build job's name (for example `build-and-test` or `ci`).
-- `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead.
+- `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead. Next to it `max-ai-credits: 600` caps the cost of one run (observed runs: 32 to 364 AIC, a migration about 150), a hard stop for a run that goes astray. Keep both lines in every thin workflow.
 - Maven has been tested once (a Spring Boot major in one repo). Note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
 - Use the values of the table verbatim. If you cannot read the table, say so instead of guessing.
 - Check whether the tests need Docker (Testcontainers, `docker-compose`, services started by the test). The agent runs in a sandbox that probably has no Docker, so it cannot reproduce such tests: it can then only fix compile errors or has to escalate. Tell the user. Do not change `build_cmd` to skip the tests, the agent never weakens tests.

@@ -17,6 +17,7 @@ permissions:
   pull-requests: read
   actions: read
 timeout-minutes: 15
+max-ai-credits: 600
 engine:
   id: claude
   model-catalog: false
