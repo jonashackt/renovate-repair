@@ -199,6 +199,29 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 | 4 | Gather context before the agent starts | planned |
 | 5 | Try a cheaper model for agent and detection | planned |
 
+## Key and limit: rotate one key, or raise the limit
+
+`ANTHROPIC_API_KEY` is set per repo (no account-wide secrets on a personal account), so the usual problem is rotating the key: every repo has to get the new value.
+
+- **The key's budget is used up, not the key broken.** The run then fails right at the first API call with `API Error: 412 This API key, user, group or organization has reached its budget limit. An admin can raise the limit in the Requesty dashboard`, and gh-aw opens an issue `[aw] renovate-repair: had a request rejected`. Raise the limit in the dashboard, the key stays valid, and the next run works in every repo.
+- **Rotate the key (new secret) across all consumers at once:**
+
+  ```bash
+  # List the repos that run renovate-repair (finds them by the workflow file)
+  gh search code --owner <owner> --filename renovate-repair.lock.yml --json repository \
+    --jq '.[].repository.nameWithOwner'
+
+  # Set the new key in all of them; gh prompts for the value
+  for repo in $(gh search code --owner <owner> --filename renovate-repair.lock.yml --json repository \
+    --jq '.[].repository.nameWithOwner'); do
+    gh secret set ANTHROPIC_API_KEY -R "$repo"
+  done
+  ```
+
+  The search finds new consumers automatically. It needs no extra tooling and no extra rights.
+
+`GHAPP_PRIVATE_KEY` does not change when the key changes: it is the App's key. Only `ANTHROPIC_API_KEY` is per repo.
+
 ## What's in this repo
 
 | Path | Purpose |
@@ -211,7 +234,7 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 
 ## Tests
 
-`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports. Whether `@v1` resolves remotely is only checked in a real consumer.
+`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports; `@v1` resolution is verified in the consumers (compile and runtime).
 
 ## Keeping a repo up to date
 
