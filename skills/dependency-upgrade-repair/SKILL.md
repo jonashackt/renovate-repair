@@ -16,10 +16,23 @@ Stack specific details live in `references/`. Read the file for the repository's
 
 ## Fixing a broken build
 
-- Reproduce with the command CI uses. Run each part of it on its own.
+- Reproduce with the command CI uses. Run each part of it on its own. When a part cannot run in the sandbox (tests that need Docker or services), do not guess from the part that does run: read the log of the failed CI run in `/tmp/gh-aw/agent/ci-failure.log` and work from the real error.
 - Make the smallest change that fixes the failure (renamed API, moved package, changed option). Never delete, skip or weaken tests to get a green build.
-- Do not attempt migrations. A framework major that needs a rewrite (new config format, removed APIs across many files) is an escalation, not a fix.
+- Migrations follow the migration policy named in your instructions, see the section "Migrations" below. Without a policy, or for patch and minor updates, do not attempt them.
 - Make at most 2 repair attempts per pull request. Each failed attempt costs a CI run and hides the real cause behind more commits. Count your own earlier comments on the pull request, not commits: Renovate rebases its branch and drops your commits, but the comments stay.
+
+## Migrations
+
+Your instructions state the migration policy of this repository: `never` or `majors`.
+
+- **`never`, and always for patch and minor updates:** do not attempt migrations. A framework major that needs a rewrite (new config format, removed APIs across many files) is an escalation, not a fix. These updates can be merged without a human looking at them.
+- **`majors`, for a major update only:** a human reviews and merges major updates in this repository, so you may attempt a bounded migration.
+  1. Read the migration guide of the new major before you change anything.
+  2. Try the cheap steps first and rebuild after each one. When a framework major renames or splits its starters, find the replacement starter before you add single libraries: a library alone usually brings no auto configuration. Look in this order: (a) the migration guide and the release notes of the new major, search them for the old artifact or package name; (b) the dependency management of the new framework version (for Maven the BOM of the new version, listing every managed artifact, search it for a keyword such as `rabbit`); (c) only then try names. Never write "no replacement exists" because two guessed names were not found: say which places you searched and what each returned. Then: an explicit dependency that the new starter no longer pulls in, renamed packages or imports, renamed properties, removed APIs with a documented replacement, changed starter coordinates. Run the build again before you decide that it is a rewrite.
+  3. Two things that make a migration longer than it looks. First, a framework major usually breaks third-party libraries that plug into it (an API documentation library, a database migration tool, a client library). They are not in the framework's dependency management: look at the release notes or the compatibility table of that library and at its versions on the package registry for a release line that supports the new major, and bump it in the same pull request. Second, in a multi-module build a failing module makes the later modules `SKIPPED`, not green: after your fix the next module can show a new, unrelated failure. Say so in your comment, and if the build tool allows it build with fail-at-end (for Maven `--fail-at-end`, as a command line option) to see all failing modules before you decide that you are done.
+  4. Stay inside the limits. Count the edits that need thought, at most about 10 of them. A mechanical rename that is the same everywhere (a package or import replaced in many files) does not count, however many files it touches. Also: 2 repair attempts, counted as your instructions say (the `Commit pushed` comments of the bot, not the commits in the git history), about 20 minutes and the credit budget of the run. A new configuration format, an architecture change or a rewrite of a whole layer is out of bounds.
+  5. Push only a fix that is as green as the sandbox can show. Rebuild after each step. If the tests need something the sandbox does not have (Docker, Testcontainers, a database), prove that everything compiles with `mvn test-compile` or the equivalent as a command line option, never by changing the build files. A compile does not prove that the application starts: a missing auto configuration shows up only in the tests. Read the text of a failing test before you blame Docker: a missing Docker says `Could not find a valid Docker environment`, `NoSuchBeanDefinitionException` and similar are real failures of your change. Say in your comment which part only CI can prove. If you cannot get it to compile, escalate with a concrete plan: what you changed and tried, which errors remain, which steps of the migration guide are still open.
+  6. Say that this was a migration and which steps you took, so the reviewer can follow it: in the `message` of the push (it becomes the commit message) and in one review comment on the bumped line. This is the one case where a push and a comment belong together.
 
 ## GitHub Actions bumps
 
@@ -27,7 +40,7 @@ You cannot change `.github/`: gh-aw protects it so that the agent cannot alter t
 
 ## Escalating
 
-Escalate when the cause is unclear after reading the log and the release notes, after 2 attempts, when the fix would touch `.github/`, or when the update is a migration. Do not guess. Leave a review comment on the most relevant diff line (usually the bumped line in the manifest) with the exact failing command or error and what you already tried. A human reads this instead of the full log, so make it specific enough to act on.
+Escalate when the cause is unclear after reading the log and the release notes, after 2 attempts, when the fix would touch `.github/`, or when the update is a migration that the policy does not allow. Do not guess. Leave a review comment on the most relevant diff line (usually the bumped line in the manifest) with the exact failing command or error and what you already tried. A human reads this instead of the full log, so make it specific enough to act on.
 
 ## Scope
 
