@@ -25,6 +25,7 @@ The runs and pull requests worth telling in a blog post, with what each one show
 | [microservice-ui-nuxt-js #74](https://github.com/jonashackt/microservice-ui-nuxt-js/pull/74) (happy-dom 21) | One fix: `@nuxt/test-utils` raised, lock file regenerated. | about 66 AIC + 33 detection |
 | [microservice-api-spring-boot #91](https://github.com/jonashackt/microservice-api-spring-boot/pull/91) (Spring Boot 4) | `pom.xml` plus two test imports, merged by Renovate itself. | 116 AIC, 7.9 min, 56 turns |
 | [microservice-api-spring-boot #109](https://github.com/jonashackt/microservice-api-spring-boot/pull/109) (rest-assured 7) | One test file, `HttpStatus` import. | 71 AIC, 8.3 min, 39 turns |
+| [spring-boot-openapi-kong #59](https://github.com/jonashackt/spring-boot-openapi-kong/pull/59) (rest-assured 5 to 7, run `51304420400`, reported by the Kong session) | The same cause as #109 in a second repo: rest-assured 7 dropped Apache HttpClient 4, `org.apache.http.HttpStatus` is gone from the test classpath. The agent switched one test file to Spring's `HttpStatus` (`48d1753a`, +4/-4), no test logic touched, CI green (`51307163962`). The `verify` phase ran through `execute-deck-cli`, so the mirrored `deck` was on the sandbox `PATH` a second time. Same fix twice is a good argument for a framework handbook per library. | 84.4 AIC, about 15 min, 2.47 M input tokens (2.41 M cache read) |
 
 ## Knowing when to stop (escalations)
 
@@ -35,6 +36,7 @@ The runs and pull requests worth telling in a blog post, with what each one show
 
 ## Findings that make good sections
 
+- The move of `v1` reached a consumer without extra work once its recompile PR was merged: in Kong the first run after PR #60 (10:11) already used the new skill pin `5410d2e` (run `51306621588`, 25 AIC, a review comment on #42, a `setup-java@v6` bump whose `adopt` distribution is gone). The run before it (`51304420400`, the #59 repair above) still ran on `fb86d94`, merged one minute too late for the pin. Reported by the Kong session.
 - A passing typecheck proves no working deploy (Pulumi on awsx 3: `tsc` green, `pulumi up` still failed twice).
 - A red module hides all later modules in a Maven reactor, so build with `--fail-at-end`.
 - A tool the CI installs in its own step is missing in the sandbox. Mirror it as `pre-agent-steps:` in the thin workflow, never run a script from the repo there (it would run Renovate-branch code outside the sandbox). Confirmed in Kong #21.
