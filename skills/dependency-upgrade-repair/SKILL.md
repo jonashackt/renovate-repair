@@ -16,7 +16,7 @@ Stack specific details live in `references/`. Read the file for the repository's
 
 ## Fixing a broken build
 
-- Reproduce with the command CI uses. Run each part of it on its own. When a part cannot run in the sandbox (tests that need Docker or services), do not guess from the part that does run: read the log of the failed CI run in `/tmp/gh-aw/agent/ci-failure.log` and work from the real error.
+- Reproduce with the command CI uses. Run each part of it on its own. When a part cannot run in the sandbox (tests that need Docker or services), do not guess from the part that does run: read the log of the failed CI run in `/tmp/gh-aw/agent/ci-failure.log` and work from the real error. When a command fails because a tool is not installed (`command not found`, `Cannot run program`), that is a gap in the sandbox, not in the code: do not guess a fix, name the missing tool and escalate, see the stack reference.
 - If the update needs a newer Java or Node than CI uses (a framework major raising its baseline), change `.java-version` or `.node-version` in the repo root: the workflows read them. If the version is hard-coded in a workflow you cannot change it, see "A blocker you may not touch" below.
 - Make the smallest change that fixes the failure (renamed API, moved package, changed option). Never delete, skip or weaken tests to get a green build.
 - Migrations follow the migration policy named in your instructions, see the section "Migrations" below. Without a policy, or for patch and minor updates, do not attempt them.

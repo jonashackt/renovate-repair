@@ -130,6 +130,8 @@ What a repo needs (details are worked out in the plan):
 
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
+   If the CI installs a tool in its own step (for example `kong/setup-deck` or `actions/setup-go`), mirror that step as `pre-agent-steps:` in this file, add the tool to `tools.bash` and let the agent see it: the sandbox only has what is on the runner when the agent starts. Use pinned third-party actions or fixed commands, never a script from the repo (the step runs unsandboxed on the Renovate branch). Details in [docs/onboarding.md](docs/onboarding.md).
+
    `renovate-repair[bot]` belongs into `bots` as well: the build that follows the agent's own push is started by the bot, and without it in the list the workflow does not wake the agent again, so a second repair attempt can never happen (the attempt counter stops loops). The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.
 6. **Branch protection** on `main`, requiring the `ci` check, so Renovate only merges green PRs. See [below](#protect-the-main-branch).
 

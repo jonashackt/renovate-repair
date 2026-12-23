@@ -7,6 +7,8 @@ Status: **tested once.** Derived from the single-repo tutorial `jonashackt/githu
 - `mvn package --batch-mode --no-transfer-progress`, or whatever command CI runs. Run it on its own, not chained.
 - **`Could not create local repository at /home/runner/.m2/repository`:** the Maven home of the runner is not writable in the sandbox. Build with `-Dmaven.repo.local=/tmp/gh-aw/agent/m2repo` as a command line option. Do not look into `~/.m2` or `settings.xml` first: `ls` and `mkdir` are denied by the sandbox (also as single commands), in one run that cost ten tool calls, four of them denied. If Maven does not create the folder itself (not tried), write any file into it with the Write tool. `cd <dir> && mvn ...` works.
 
+- **A tool that CI installs is missing in the sandbox** (`deck: command not found`, a plugin that executes a binary, `Cannot run program "..."` in the `verify` phase): the repo's CI sets it up in its own step and the thin workflow does not mirror it in `pre-agent-steps:`. Do not try to install it yourself (downloads and `curl` are not allowed) and do not guess a fix from the part of the build that still runs. Escalate with the missing tool as the reason and say which CI step installs it, so the owner can mirror that step in the thin workflow. Only push what you could verify without it, and say that the rest could not be built here. Found in `spring-boot-openapi-kong`, where `exec-maven-plugin` calls `deck` in `verify`.
+
 ## Typical causes
 
 - A Spring Boot minor bump may rename or remove properties: check `src/main/resources/application.properties` (or `application.yml`) against the release notes, and security configuration classes such as `WebSecurityConfiguration`.
