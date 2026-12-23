@@ -5,7 +5,7 @@ Status: **tested several times.** Derived from the single-repo tutorial `jonasha
 ## Reproduce
 
 - `mvn package --batch-mode --no-transfer-progress`, or whatever command CI runs. Run it on its own, not chained.
-- **`Could not create local repository at /home/runner/.m2/repository`:** the Maven home of the runner is not writable in the sandbox. Build with `-Dmaven.repo.local=/tmp/gh-aw/agent/m2repo` as a command line option. Do not look into `~/.m2` or `settings.xml` first: `ls` and `mkdir` are denied by the sandbox (also as single commands), in one run that cost ten tool calls, four of them denied. If Maven does not create the folder itself (not tried), write any file into it with the Write tool. `cd <dir> && mvn ...` works.
+- **`Could not create local repository at /home/runner/.m2/repository`:** the Maven home of the runner is not writable in the sandbox. Build with `-Dmaven.repo.local=/tmp/gh-aw/agent/m2repo` as a command line option. A folder inside the checkout also works (seen in `restexamples`) but leaves an untracked directory in the workspace, so prefer `/tmp`. Do not look into `~/.m2` or `settings.xml` first: `ls` and `mkdir` are denied by the sandbox (also as single commands), in one run that cost ten tool calls, four of them denied. If Maven does not create the folder itself (not tried), write any file into it with the Write tool. `cd <dir> && mvn ...` works.
 
 - **A tool that CI installs is missing in the sandbox** (`deck: command not found`, a plugin that executes a binary, `Cannot run program "..."` in the `verify` phase): the repo's CI sets it up in its own step and the thin workflow does not mirror it in `pre-agent-steps:`. Do not try to install it yourself (downloads and `curl` are not allowed) and do not guess a fix from the part of the build that still runs. Escalate with the missing tool as the reason and say which CI step installs it, so the owner can mirror that step in the thin workflow. Only push what you could verify without it, and say that the rest could not be built here. Found in `spring-boot-openapi-kong`, where `exec-maven-plugin` calls `deck` in `verify`.
 
@@ -30,7 +30,7 @@ A new Spring Boot major renames and splits starters. Do not guess names, list th
 
 ## Escalate rather than fix
 
-- Spring Boot major bumps that need a migration (Java baseline change, javax to jakarta, removed auto configuration).
+- Policy `never`: Spring Boot major bumps that need a rewrite (javax to jakarta across many files, removed auto configuration, a new configuration format). A mechanical break (an import, the `java.version`, a renamed plugin) is still a fix. Policy `majors`: attempt the migration within the limits of the "Migrations" section of `SKILL.md` and escalate with a concrete plan only when they are exceeded.
 - Build failures that come from plugins changed in `.github/workflows/`.
 
 ## Multi-module and Maven plus npm
