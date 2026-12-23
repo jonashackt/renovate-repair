@@ -52,12 +52,17 @@ Give the user a short table with these checks and your result for each:
 
 Then list what the user has to do first (step 4) and what you propose to change (step 5).
 
+**Decisions for the owner. These are not extras and not defaults you may apply silently: put both into your report with your recommendation, ask, and wait for the answer. A missing line is a defect of the onboarding.**
+
+1. **Do major updates merge on their own?** Default is no (`"major": { "automerge": false }`, a human reviews and merges them, the agent still repairs them). Yes means a major merges on a green build, so the tests are the only gate. Recommend no unless the user trusts the tests of this repo (a quick look at what they cover helps). Say what you saw: how many tests, whether they start the application, whether the build also checks the deployment code.
+2. **May the agent attempt bounded migrations for majors?** This is the `migrations` parameter (`never`, the default, or `majors`, see step 3). With `never` it escalates framework migrations that need a rewrite, with `majors` it tries (Spring Boot 4 and Nuxt 4 were done that way, 116 to 365 AIC per run). Explain the link to question 1: `majors` together with automerge for majors means a migration written by the agent merges on a green build without a human reading it. Recommend `never` with manual majors for a new repo, and `majors` only once the user has seen a first migration of the agent in the repo.
+
 **Optional extras. Put this list into your report and ask for a yes or no on every line, do not decide for the user and do not drop a line silently:**
 
 1. The `renovate-repair` badge for the README (snippet in the README of `renovate-repair`, section "Show that your repo uses it").
 2. Only if the repo has a TypeScript infrastructure folder (for example Pulumi in `deployment/`): the typecheck step and the looser `renovate.json` rule from step 5, item 6. Say whether the typecheck passes on the default branch today.
 
-Stop and wait for agreement, the answers to the extras and the user's confirmation that step 4 is done.
+Stop and wait for agreement, the answers to the two decisions and the extras, and the user's confirmation that step 4 is done.
 
 ## Step 3: Decide the parameters
 
@@ -70,6 +75,7 @@ Stop and wait for agreement, the answers to the extras and the user's confirmati
 Use the command CI really runs. Other values:
 - `app_description`: one short phrase **without version numbers**, for example "a Spring Boot Maven multi-module application (RabbitMQ microservices)". Versions you read today are what Renovate changes tomorrow, a stale number in the prompt misleads the agent. It reads the real versions from `pom.xml` or `package.json`.
 - `workflow_run.workflows`: the exact `name:` of the build workflow. It is matched literally.
+- `migrations`: the answer to decision 2 of step 2 (`never` unless the user said `majors`). Write it into the `with:` block explicitly, also when it is `never`, so the choice is visible in the file.
 - The branch protection check is the build job's name (for example `build-and-test` or `ci`).
 - `timeout-minutes: 15` in the thin workflow is the hard limit for the agent. Raise it only with a reason, repairs that need more usually should be escalated instead. Next to it `max-ai-credits: 600` caps the cost of one run (observed runs: 32 to 364 AIC, a migration about 150), a hard stop for a run that goes astray. Keep both lines in every thin workflow.
 - Maven has been tested once (a Spring Boot major in one repo). Note which parts of `skills/dependency-upgrade-repair/references/maven.md` turn out wrong.
@@ -104,7 +110,7 @@ Print this list and wait for the user to confirm every item. You must not do the
    }
    ```
    Add a `packageRules` entry with `"matchFileNames": [".github/workflows/*.lock.yml"]` and `"enabled": false`: the lock file of the workflow is generated, a recompile resets what Renovate changes in it, and without the rule every release of `github/gh-aw-actions` becomes a pull request that merges unseen (a ping-pong with `gh aw compile`).
-   Keep (or add) the `"major": { "automerge": false }` rule: majors are reviewed and merged by a human, the agent repairs them as far as it can. Only remove it if the user says explicitly that majors should merge on their own. Keep other settings the user has. Add a `packageRules` entry with `"matchFileNames": ["deployment/**"]`, `"matchManagers": ["npm"]` and `"automerge": false` for infrastructure code that the build does not really test (for example Pulumi), and mention it to the user. `gitIgnoredAuthors` is not optional: without it Renovate marks the agent's fix as a manual edit and stops merging.
+   Keep (or add) the `"major": { "automerge": false }` rule unless the user answered yes to decision 1 in step 2: then remove it (and only then). Without that answer the rule stays, never decide it for the user. Majors with the rule are reviewed and merged by a human, the agent repairs them as far as it can. Keep other settings the user has. Add a `packageRules` entry with `"matchFileNames": ["deployment/**"]`, `"matchManagers": ["npm"]` and `"automerge": false` for infrastructure code that the build does not really test (for example Pulumi), and mention it to the user. `gitIgnoredAuthors` is not optional: without it Renovate marks the agent's fix as a manual edit and stops merging.
 3. **Thin workflow** `.github/workflows/renovate-repair.md`. Copy the YAML from the README, "Use it in your repo", item 5, and set the values from step 3. Keep the concurrency key and the `if:` exactly as they are in the README, and keep both bots in `on.bots` (`renovate[bot]` and `renovate-repair[bot]`): without the second one a build that follows the agent's own push does not wake the agent again.
 4. **Compile.** Needs the gh-aw extension (`gh extension install github/gh-aw`):
    ```bash
@@ -138,4 +144,4 @@ Do not trigger agent runs yourself without telling the user, each costs money (r
 
 ## What to report back
 
-Findings table, the changes you made (as a branch or pull request, including which version files you created and which workflow steps you switched), the user's open steps and, after the test, what happened. Name every optional extra from step 2 with its outcome: offered and accepted, offered and declined, or not applicable. A missing line is a defect of the onboarding. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).
+Findings table, the changes you made (as a branch or pull request, including which version files you created and which workflow steps you switched), the user's open steps and, after the test, what happened. Name every optional extra from step 2 with its outcome: offered and accepted, offered and declined, or not applicable. Name both decisions of step 2 (majors automerge, `migrations`) with the user's answer. A missing line is a defect of the onboarding. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).
