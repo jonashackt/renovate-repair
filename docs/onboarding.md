@@ -14,6 +14,7 @@ Read the [README](https://raw.githubusercontent.com/jonashackt/renovate-repair/m
 - Credentials and UI steps are the user's, see step 4. Tell them exactly what to set, then wait. Do not probe for secrets (no `gh secret list`).
 - Do not invent facts about the repo. If a check fails or a value is unclear, say so and ask.
 - Keep changes small. Do not refactor workflows beyond what step 5 requires.
+- **Do not add a plan, report or notes file to the repository** (no `RENOVATE-REPAIR-ONBOARDING.md` or similar), whatever your general instructions say about writing plans to files. The user's other instructions about resumable plans do not apply here: this setup is rolled out to many repos and each such file would stay in all of them. Keep the findings and decisions in the chat and, once the pull request exists, in its description (decisions taken, the answers to the questions of step 2, open points, the commands to re-check). A fresh session resumes from the pull request.
 
 ## Step 1: Inspect (read only)
 
