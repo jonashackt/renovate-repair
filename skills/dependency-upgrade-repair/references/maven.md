@@ -1,6 +1,6 @@
 # Maven
 
-Status: **tested once.** Derived from the single-repo tutorial `jonashackt/github-agentic-workflows`, where the Spring Boot / Maven (Java 21) variant ran end to end. In `microservice-api-spring-boot` the agent repaired a Spring Boot 4 major (pom.xml and test imports), the build turned green and Renovate merged it. One repo and one run so far, correct this file when a run shows something wrong. In `microservice-api-spring-boot` the combination `maven,npm` (Maven root plus a Pulumi project in `deployment/`) ran in the sandbox: `mvn package` and `npm` commands in `deployment/` both worked. Maven driving npm (as in `spring-boot-vuejs`) is still untested.
+Status: **tested several times.** Derived from the single-repo tutorial `jonashackt/github-agentic-workflows`, where the Spring Boot / Maven (Java 21) variant ran end to end. Since then the agent repaired Spring Boot 4 majors in four repos (`microservice-api-spring-boot`, `spring-rabbitmq-messaging-microservices`, `spring-boot-openapi-kong`, `spring-boot-buildpack`: `pom.xml`, test code, starters, and `.java-version` when the baseline moved to 17) and a rest-assured 7 bump twice, builds turned green. Correct this file when a run shows something wrong. In `microservice-api-spring-boot` the combination `maven,npm` (Maven root plus a Pulumi project in `deployment/`) ran in the sandbox: `mvn package` and `npm` commands in `deployment/` both worked. Maven driving npm (as in `spring-boot-vuejs`) is still untested.
 
 ## Reproduce
 
