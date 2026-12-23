@@ -13,7 +13,7 @@ Status: confirmed on real runs in `microservice-ui-nuxt-js` (fixes for happy-dom
 - **Renamed or removed exports** after a minor or major bump: read the changelog of the package, then fix the import or call site.
 - **TypeScript errors after `@types/*` or TypeScript bumps**: usually stricter types. Fix the code at the call site, do not widen types to `any`.
 - **Test runner or environment packages** (vitest, jest, happy-dom, jsdom, playwright): a major bump often changes defaults or config keys. Check the migration guide before editing the config.
-- **Node version**: a package may require a newer Node than CI uses. That is a pipeline change under `.github/`, escalate.
+- **Node version**: a package may require a newer Node than CI uses. If the repo has `.node-version` (or `.nvmrc`) and the workflows read it (`node-version-file`), change that file, the setup step follows. If the version is hard-coded in a workflow, that is a pipeline change under `.github/`: escalate and name the file and the line.
 
 ## Lockfile
 

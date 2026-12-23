@@ -5,6 +5,7 @@ Status: **tested once.** Derived from the single-repo tutorial `jonashackt/githu
 ## Reproduce
 
 - `mvn package --batch-mode --no-transfer-progress`, or whatever command CI runs. Run it on its own, not chained.
+- **`Could not create local repository at /home/runner/.m2/repository`:** the Maven home of the runner is not writable in the sandbox. Build with `-Dmaven.repo.local=/tmp/gh-aw/agent/m2repo` as a command line option. Do not look into `~/.m2` or `settings.xml` first: `ls` and `mkdir` are denied by the sandbox (also as single commands), in one run that cost ten tool calls, four of them denied. If Maven does not create the folder itself (not tried), write any file into it with the Write tool. `cd <dir> && mvn ...` works.
 
 ## Typical causes
 
@@ -12,6 +13,10 @@ Status: **tested once.** Derived from the single-repo tutorial `jonashackt/githu
 - A managed dependency changed its API: fix the call site, the compiler error names it.
 - A version property was bumped in only one place (for example `rest-assured.version` used by several artifacts). Look for properties that appear more than once.
 - Patch and minor bumps of managed dependencies are normally safe. For majors read the upstream release notes first.
+
+## Java version
+
+A Spring Boot major raises the Java baseline (Boot 4 needs Java 17, found in a run on a repo whose CI pinned Java 15). Change `.java-version` in the repo root if the workflow reads it (`java-version-file`), and the Java property in the POM. If the version is hard-coded in `setup-java` you cannot change it: push what you verified and name the workflow file and line. Maven itself is not pinned, the runner image brings it, there is no wrapper in these repos.
 
 ## Finding a renamed or split artifact
 
