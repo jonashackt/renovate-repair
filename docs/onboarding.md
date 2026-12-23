@@ -143,7 +143,7 @@ Implement the optional extras the user accepted in step 2. When the pull request
 
 ## Step 6: Verify
 
-Pick a red Renovate PR from step 1. The user ticks its rebase checkbox, Renovate rebases, the build runs. Expected:
+Pick a red Renovate PR from step 1. The user ticks its rebase checkbox, Renovate rebases, the build runs. **Always rebase first:** a Renovate branch that was created before the onboarding still holds the old workflow files (a hard-coded `setup-java` pin, `adopt`), the agent may not change them and escalates on that blocker even though the default branch is already fixed (found in `spring-reactive-redis-messaging` PR #18, where a run on the old branch cost about 250 AIC and ended in an escalation). Open red Renovate PRs of the repo should be rebased once after the onboarding is merged. Note that a rebase drops commits the agent pushed before it. Expected:
 - Build red, the `renovate-repair` workflow wakes up, one agent run of 5 to 15 minutes.
 - Either a fix commit by `renovate-repair[bot]` and a comment "Commit pushed", or an inline review comment on the manifest line explaining why it escalated. Framework majors and GitHub Actions bumps should escalate.
 - `gh aw audit <run-id> -o /tmp/audit` shows what the agent did. Always pass `-o` with a path outside the repo, the default output folder is inside it. A run that ends in `report_incomplete` opens an issue, read its reason.
