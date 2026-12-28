@@ -4,8 +4,10 @@
 [![version](https://img.shields.io/github/v/tag/jonashackt/renovate-repair?label=version&color=rgb(36%2C%2041%2C%2047))](https://github.com/jonashackt/renovate-repair/tags)
 [![gh-aw](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fjonashackt%2Frenovate-repair%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries.*.version&label=gh-aw&color=rgb(9%2C%20105%2C%20218))](https://github.github.com/gh-aw/)
 ![engine](https://img.shields.io/badge/engine-Claude-rgb(217%2C%20119%2C%2087))
-![stacks](https://img.shields.io/badge/stacks-npm%20%7C%20maven-rgb(109%2C%20100%2C%20245))
-[![License](https://img.shields.io/github/license/jonashackt/renovate-repair)](LICENSE)
+![Java / Maven](https://img.shields.io/badge/Java%20%2F%20Maven-supported-rgb(83%2C%20130%2C%20161)?logo=apachemaven&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring%20Boot-supported-rgb(109%2C%20179%2C%2063)?logo=springboot&logoColor=white)
+![Node.js](https://img.shields.io/badge/Node.js%20%2F%20npm-supported-rgb(51%2C%20153%2C%2051)?logo=nodedotjs&logoColor=white)
+[![License](https://img.shields.io/github/license/jonashackt/renovate-repair?color=rgb(9%2C%20105%2C%20218))](LICENSE)
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 
@@ -27,7 +29,7 @@ Guardrails:
 - It never deletes, disables or weakens tests. At most 2 repair attempts per PR, counted over the bot's own earlier comments. Commits don't work for this: when the branch conflicts, Renovate rebases it and the agent's fix commits disappear, which sent the agent into a loop of paid runs. An earlier escalation comment makes later runs a no-op.
 - If the cause is unclear, after 2 attempts, or when the fix would touch `.github/`, it leaves a review comment with the failing command or error instead of guessing.
 - gh-aw protects dependency files, `.github/` and `.claude/` by default. Each repo only unlocks what fixes need (for example `pom.xml` or `package.json`).
-- It doesn't attempt migrations: framework majors that need a rewrite get an escalation comment.
+- With `migrations: never` (the default) it doesn't attempt migrations: framework majors that need a rewrite get an escalation comment, small mechanical breaks are still fixed. With `migrations: majors` it attempts bounded migrations for major updates, see [the profiles](#how-hands-off-should-it-be-three-profiles).
 
 ## Prerequisites
 
@@ -121,6 +123,7 @@ What a repo needs (details are worked out in the plan):
      - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1
        with:
          stack: npm
+         migrations: never   # or majors, see "How hands-off should it be" below
          build_cmd: npm install && npm run test && npm run build
          app_description: a Nuxt application
          protected_excludes: ["/package.json", "/package-lock.json"]
@@ -149,21 +152,26 @@ That's it, your `main` branch should be protected.
 
 Renovate's `automergeType` matters here. With `"branch"` Renovate pushes straight to `main` without a PR, which a rule requiring pull requests blocks (not tested, usual GitHub logic). Switch it to `"pr"` in `renovate.json` then.
 
-### Let Renovate automerge what the CI can test, and review the majors
+### How hands-off should it be? Three profiles
 
-The point of the agent is that you don't have to fix each Renovate PR. Turn automerge on for minor and patch updates and keep it off for majors:
+The point of the agent is that you don't have to fix each Renovate PR. Two settings decide how far that goes: whether major updates merge on their own (the `major` rule in `renovate.json`) and whether the agent may attempt bounded migrations for majors (`migrations` in the thin workflow). They change each other's meaning, so pick one profile:
+
+| Profile | `renovate.json` | `migrations` | What it means |
+|---|---|---|---|
+| **A. Hands-off** | no `major` rule | `majors` | The agent repairs and migrates, Renovate merges. You do nothing. The tests are the only gate, a migration written by the agent merges without a human reading it. |
+| **B. Merge, no migrations** | no `major` rule | `never` | Majors merge on a green build. The agent still repairs small mechanical breaks and escalates rewrites. |
+| **C. Careful** | `"major": { "automerge": false }` | `never` | The agent repairs, you merge every major with one click. |
+
+All three start from the same base, `config:recommended` plus `automerge` for everything the CI can test:
 
 ```json
 {
   "automerge": true,
-  "automergeType": "pr",
-  "major": { "automerge": false }
+  "automergeType": "pr"
 }
 ```
 
-The gates for minor and patch updates are the required `ci` check and the agent: a break gets a fix, or an escalation comment if it needs more than a small change, and an escalated PR stays red and isn't merged.
-
-Majors are different. A framework major merged without anybody looking is a lot to hand over to a bot, especially in a project that other people use. So by default they wait for you: the agent still repairs them as far as it can, and what is left for you is a review and one click. If you trust your tests and want majors to merge on their own as well, drop the `major` rule.
+Profile C adds `"major": { "automerge": false }`. A framework major merged without anybody looking is a lot to hand over to a bot, especially in a project that other people use. Take A only if your tests start the application and cover the main paths. The [onboarding guide](docs/onboarding.md) asks for the profile and never picks one for you. Changing `migrations` later needs a recompile (`gh aw compile --approve`), the value is substituted at compile time.
 
 The gate is only as good as `ci`. Take automerge away from everything `ci` can't really test, for example infrastructure code that is only exercised by a deployment on `main`, with a `packageRules` entry:
 
