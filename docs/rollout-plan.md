@@ -429,7 +429,7 @@ Two things to solve: (1) `v1` only reaches consumers through a hand-rolled recom
 
 **Use Option 4 (GitHub Releases) and Option 3 (`gh aw upgrade`) combined, build nothing custom.**
 
-The user decided on 2026-12-29: use `gh aw upgrade` because GitHub maintains it, and use GitHub Releases on the repo page. No custom workflow, no `customManagers`, no immutable tags.
+The user decided on 2026-12-29: use `gh aw upgrade` because GitHub maintains it, and use GitHub Releases on the repo page. Nothing of our own beyond the small workflow that calls the official commands, no `customManagers`. Same day, three more decisions: (a) **one App, not two** (a second App for updates was considered and rejected as too complex), (b) the versions start at **0.x** on purpose, for the outside view in the blog posts, even though that costs a rename in every consumer, (c) release notes are written from the earlier `v1` moves.
 
 **One known gap:** `gh aw upgrade` does not have `--force-refresh-action-pins`. It updates the actions in `actions-lock.json` (the `gh-aw-actions/setup` version), but it does not move the remote skill pin (the commit SHA in `.github/workflows/renovate-repair.lock.yml`). The skill pin only moves with `gh aw compile --approve --force-refresh-action-pins`. After `gh aw upgrade` we need one extra step: `gh aw compile --approve --force-refresh-action-pins`. This is a known gap in `gh aw upgrade`, not a bug we introduce.
 
@@ -439,7 +439,7 @@ The user decided on 2026-12-29: use `gh aw upgrade` because GitHub maintains it,
 
 **Plan:**
 
-1. **GitHub Releases (Option 4):** Create a release for each meaningful `v1` move. The release tag is the same as the `v1` tag (the `v1` tag moves, the release points at the commit). The release body is a short changelog (what changed, what the consumer needs to recompile for). Add a `release.yml` workflow or do it manually.
+1. **GitHub Releases (Option 4), done 2026-12-29.** Six releases exist, written backwards from the six states that `v1` had (commits and dates from `git log`, the texts from the diffs of `shared/` and `skills/`): `v0.0.1` `d90547b`, `v0.0.2` `52df441`, `v0.0.3` `ad741dd`, `v0.0.4` `fb86d94`, `v0.0.5` `5410d2e` (all marked pre-release) and `v0.1.0` `61b86ee` (latest). All carry the date of the day they were created, the original commit is named in each text. Fixed tags are the history, the **moving alias `v0.1`** (same commit as `v0.1.0`, a tag without a release) is what consumers reference. A patch (`v0.1.1`) reaches a consumer through the update workflow (it resolves `@v0.1` again at every compile), a `v0.2` needs a deliberate change of the reference. Resolving `@v0.1` was checked with a throw-away compile (import and skill pin land on `61b86ee`). Releases are still made by hand, a `release.yml` is not built.
 
 2. **`gh aw upgrade` in a scheduled workflow (Option 3):** A weekly workflow in each consumer that runs:
    ```bash
@@ -451,9 +451,11 @@ The user decided on 2026-12-29: use `gh aw upgrade` because GitHub maintains it,
 
 3. **Test first in one repo** (`microservice-ui-nuxt-js`, the first consumer, chosen on 2026-12-29) before rolling out to the others. The local run is done (see above). Next: the workflow in that repo with the App token, then check that the pull request starts `ci` and that the skill pin moves after the extra compile step.
 
-4. **App permission "Workflows: Read and write"** is expected to be needed, the user sets it in the GitHub UI (once for the App, then each installation accepts it).
+4. **App permission "Workflows: Read and write"** is expected to be needed, the user sets it in the GitHub UI (once for the App, then each installation accepts it). Checked in the compiled lock file: the agent's token is minted with `actions/create-github-app-token` and an explicit list (`permission-contents: write`, `permission-issues: write`, `permission-pull-requests: write`, `permission-actions: read`, `permission-checks: read`), and per the README of that action a token without such lines would inherit every permission of the installation, with them it is limited to the list. So the agent's token stays without `Workflows` although the App has it. What changes is the private key: whoever holds `GHAPP_PRIVATE_KEY` (a secret in every consumer) could then mint a token with `Workflows` and change pipelines. The update workflow has to mint its own token with exactly `contents`, `pull-requests` and `workflows`, and the ruleset (pull request required) still applies to the App.
 
-5. **The `v1` tag moves** to the current `main` as part of step 1 (the release), so consumers pick up the new skill and shared file on their next `gh aw upgrade` run.
+5. **Moving every consumer from `@v1` to `@v0.1`** (open, one recompile pull request per repository: the thin workflow, the lock file, the import cache, delete the old cache folder, seven repositories). `v1` stays untouched at `5410d2e` until the last consumer is switched, then it is deleted. The onboarding guide and the README still say `@v1` and have to be switched together with the first consumer, otherwise a new onboarding session starts on the old name.
+
+**To do, later: the gh-aw token broker (`token-broker:`) as a way to avoid long-lived App keys and a broad App permission.** In `reference/frontmatter.md` and `specs/token-broker-specification.md` of gh-aw: a deployment-owned HTTPS service exchanges a GitHub Actions OIDC token for a short-lived credential, `token-broker:` can be set under `tools.github` and `safe-outputs` (not together with `github-app` or `github-token` of the same section). Status in the docs: experimental, "may change without deprecation", the spec is an experimental draft (version 2.0.0, 2026-11-19), the implementation status says partial integration. Running it means hosting a service ourselves. Not checked: whether a personal account can run it and what it would cost to operate. Look at it again when it leaves the experimental state, as a way to drop the `Workflows` permission from the App again. One App stays the decision until then.
 
 **What we are not doing:** Option 2 (immutable tags, `customManagers`) is deferred. It is still the right long-term solution if `gh aw upgrade` proves unreliable or if the token issue blocks the workflow, but we try the official tool first.
 
