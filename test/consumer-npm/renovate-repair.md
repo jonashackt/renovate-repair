@@ -16,7 +16,7 @@ permissions:
   issues: read
   pull-requests: read
   actions: read
-timeout-minutes: 15
+timeout-minutes: 30
 max-ai-credits: 600
 engine:
   id: claude
@@ -36,6 +36,7 @@ imports:
   - uses: shared/renovate-repair.md
     with:
       stack: npm
+      migrations: majors
       build_cmd: npm install && npm run test && npm run build
       app_description: a Nuxt application
       protected_excludes: ["/package.json", "/package-lock.json"]

@@ -53,5 +53,13 @@ check 'client-id: Iv23li50gy9aPrpDllkM' 'github-app in safe-outputs'
 check 'GHAPP_PRIVATE_KEY'             'github-app in safe-outputs'
 check 'a Nuxt application'          'app_description parameter, substituted into the prompt'
 check 'dependency-upgrade-repair'   'skills entry of the thin workflow'
+check 'Write the log of the failed CI run to a file for the agent' \
+                                    'pre-agent-steps in shared/renovate-repair.md (the agent cannot read job logs through the GitHub tools)'
+check '/tmp/gh-aw/agent/ci-failure.log' \
+                                    'the prompt step that points the agent to the log file'
+check 'migration policy of this repository is `majors`' \
+                                    'migrations parameter of the thin workflow, substituted into the prompt'
+check 'timeout-minutes: 30'         'timeout-minutes of the thin workflow, kept in the agent job'
+check 'GH_AW_MAX_AI_CREDITS: "600"' 'max-ai-credits of the thin workflow'
 
 echo "compile check ok"
