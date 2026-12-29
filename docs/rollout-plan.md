@@ -353,7 +353,7 @@ Two things to solve: (1) `v1` only reaches consumers through a hand-rolled recom
 
 ### Option 1: Renovate maintains the lock files in the shared repo (simple, no consumer PRs)
 
-**How it works:** Renovate watches `renovate-repair` itself (already partially set up, `renovate.json` exists). When `gh-aw` releases a new version, Renovate bumps `actions-lock.json` and the skill pin in `renovate-repair`'s own `ci.yml`/workflow files. A `ci` run recompiles and validates. When the commit lands on `main` and the tag `v1` is moved, consumers pick it up on their next compile.
+**How it works:** Renovate watches `renovate-repair` itself (there is no `renovate.json` in the repo yet, the Renovate App was added to the repo on 2026-12-29). When `gh-aw` releases a new version, Renovate bumps `actions-lock.json` and the skill pin in `renovate-repair`'s own `ci.yml`/workflow files. A `ci` run recompiles and validates. When the commit lands on `main` and the tag `v1` is moved, consumers pick it up on their next compile.
 
 **Steps:**
 1. Move the `v1` tag to the current `main` (it's one commit behind on `maven.md`).
@@ -425,15 +425,37 @@ Two things to solve: (1) `v1` only reaches consumers through a hand-rolled recom
 
 **Effort:** Small.
 
-### Recommendation
+### Recommendation (decided 2026-12-29)
 
-**Short term (now):** Option 4 (GitHub Releases) plus a minimal version of Option 1 (move `v1`, enable Renovate in `renovate-repair`, add a drift check in `ci`). This stops the drift in the shared repo and gives the repo page a history, with the least effort.
+**Use Option 4 (GitHub Releases) and Option 3 (`gh aw upgrade`) combined, build nothing custom.**
 
-**Medium term (after the Qwen test):** Option 2 (immutable tags and `customManagers` in consumers) plus the app permission bump for "Workflows". This removes the hand-rolled recompile and keeps consumers up to date automatically.
+The user decided on 2026-12-29: use `gh aw upgrade` because GitHub maintains it, and use GitHub Releases on the repo page. No custom workflow, no `customManagers`, no immutable tags.
 
-**Option 3** is worth trying after Option 2 is in place, as a way to reduce the custom workflow code, but it is not urgent.
+**One known gap:** `gh aw upgrade` does not have `--force-refresh-action-pins`. It updates the actions in `actions-lock.json` (the `gh-aw-actions/setup` version), but it does not move the remote skill pin (the commit SHA in `.github/workflows/renovate-repair.lock.yml`). The skill pin only moves with `gh aw compile --approve --force-refresh-action-pins`. After `gh aw upgrade` we need one extra step: `gh aw compile --approve --force-refresh-action-pins`. This is a known gap in `gh aw upgrade`, not a bug we introduce.
 
-**Do not build Option 3 before Option 2 is confirmed to work**, because the token issue is the same in both, and Option 2 gives more control over what the consumers see.
+**The token question (untested, what I found points against it):** in CI `gh aw upgrade --create-pull-request` runs as `GITHUB_TOKEN`, that is `github-actions[bot]`. GitHub refuses pushes by that token to anything under `.github/workflows/` (error text: "refusing to allow a GitHub App to create or update workflow ... without `workflows` permission"), and the compiled lock files live there. A pull request opened with `GITHUB_TOKEN` also starts no `ci` run. The expected way is the App token of `renovate-repair` with the permission "Workflows: Read and write" (a one-time re-approval per installation in the GitHub UI, done by the user). Whether `gh aw upgrade` uses `GH_TOKEN` for the pull request is not checked. This is the first thing to test.
+
+**Local test (2026-12-29, `microservice-ui-nuxt-js`, throw-away worktree, nothing pushed):** `gh aw upgrade` without `--create-pull-request`. `gh-aw` was already on the latest version (`v1.4.8`), so there was nothing to bump. What it did: it added a `containers` block with six pinned container images to `.github/aw/actions-lock.json` (the digests were already embedded in the lock file), and it created `.github/skills/agentic-workflows/SKILL.md`, the gh-aw dispatcher skill, a folder we do not want in the consumers (`--no-skill` skips it). The lock file stayed unchanged and **the skill pin stayed on `5410d2e`** although `v1` and `main` are further. A newer `gh-aw` release has not been tested, only that release will show what a real upgrade changes.
+
+**Plan:**
+
+1. **GitHub Releases (Option 4):** Create a release for each meaningful `v1` move. The release tag is the same as the `v1` tag (the `v1` tag moves, the release points at the commit). The release body is a short changelog (what changed, what the consumer needs to recompile for). Add a `release.yml` workflow or do it manually.
+
+2. **`gh aw upgrade` in a scheduled workflow (Option 3):** A weekly workflow in each consumer that runs:
+   ```bash
+   gh extension install github/gh-aw
+   gh aw upgrade --no-skill --approve
+   gh aw compile --approve --force-refresh-action-pins
+   ```
+   `--no-skill` keeps the dispatcher skill folder out of the consumers, the second command moves the skill pin (`upgrade` does not). The workflow then opens a PR with the result using a token that is allowed to write under `.github/workflows/` (see the token question above), so the commands are official, the small workflow around them is ours. The user reviews and merges. No `customManagers`.
+
+3. **Test first in one repo** (`microservice-ui-nuxt-js`, the first consumer, chosen on 2026-12-29) before rolling out to the others. The local run is done (see above). Next: the workflow in that repo with the App token, then check that the pull request starts `ci` and that the skill pin moves after the extra compile step.
+
+4. **App permission "Workflows: Read and write"** is expected to be needed, the user sets it in the GitHub UI (once for the App, then each installation accepts it).
+
+5. **The `v1` tag moves** to the current `main` as part of step 1 (the release), so consumers pick up the new skill and shared file on their next `gh aw upgrade` run.
+
+**What we are not doing:** Option 2 (immutable tags, `customManagers`) is deferred. It is still the right long-term solution if `gh aw upgrade` proves unreliable or if the token issue blocks the workflow, but we try the official tool first.
 
 ---
 
