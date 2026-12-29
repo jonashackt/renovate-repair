@@ -2,5 +2,29 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": [
     "config:recommended"
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "The gh-aw extension is installed by 'gh extension install github/gh-aw --pin <tag>' in ci.yml. Renovate has no manager for gh extensions, so read the tag with a regex.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "gh extension install github/gh-aw --pin (?<currentValue>v[0-9][^\\s]*)"
+      ],
+      "depNameTemplate": "github/gh-aw",
+      "datasourceTemplate": "github-releases"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "shared/ and skills/ reach every consumer through the release alias. A change there is read by a person, whatever the default of the preset is.",
+      "matchFileNames": [
+        "shared/**",
+        "skills/**"
+      ],
+      "automerge": false
+    }
   ]
 }

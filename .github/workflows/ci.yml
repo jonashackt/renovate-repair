@@ -12,7 +12,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Install gh-aw
-        run: gh extension install github/gh-aw
+        run: gh extension install github/gh-aw --pin v1.4.8
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Compile the test consumer
