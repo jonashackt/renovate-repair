@@ -118,9 +118,9 @@ What a repo needs (details are worked out in the plan):
        - "npm:*"
        - "node:*"
    skills:
-     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v1
+     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v0.1
    imports:
-     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v1
+     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v0.1
        with:
          stack: npm
          migrations: never   # or majors, see "How hands-off should it be" below
@@ -193,10 +193,10 @@ Package rules override the top-level setting.
 A badge for the README of a repo that runs `renovate-repair`. Replace `<owner>/<repo>` and the branch (`main`) with yours:
 
 ```markdown
-[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v1%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
+[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.1%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
 ```
 
-It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v1`). The key in the query contains the tag: a repo that moves to `v2` has to change it.
+It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v0.1`). The key in the query contains the tag: a repo that moves to `v0.2` has to change it, otherwise the badge says "no result" (shields cannot filter by the repository field, a wildcard would also show the gh-aw version).
 
 ## What it costs
 
@@ -245,11 +245,13 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 
 ## Tests
 
-`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports; `@v1` resolution is verified in the consumers (compile and runtime).
+`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports; `@v0.1` resolution is verified in the consumers (compile and runtime).
 
 ## Keeping a repo up to date
 
-A repo runs the version that was last compiled, not the tag's current content. When this repo changes and `v1` moves, run `gh aw compile --approve --force-refresh-action-pins` in the consumer and merge the result (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`. The cache keeps one folder per commit, delete the old one. Nothing does this automatically yet and nothing warns about drift.
+A repo runs the version that was last compiled, not the tag's current content. The references point at the moving alias of a release line (`@v0.1`), the fixed tags (`v0.1.0`, `v0.1.1`, ...) are the [releases](https://github.com/jonashackt/renovate-repair/releases). When a new release moves the alias, a consumer only sees it after `gh aw compile --approve --force-refresh-action-pins` (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`, and the old cache folder has to be deleted.
+
+A weekly workflow does this in each consumer: copy [`update-renovate-repair.yml`](https://github.com/jonashackt/microservice-ui-nuxt-js/blob/main/.github/workflows/update-renovate-repair.yml) (the one in `microservice-ui-nuxt-js`), it opens a pull request with the new pins. It needs the `renovate-repair` App with the `Workflows: Read and write` permission, because `GITHUB_TOKEN` may not write under `.github/workflows/` and its pull requests start no `ci` run. A new minor (`v0.2`) is never pulled in by it, changing the reference is a decision of the owner.
 
 ## What to expect
 

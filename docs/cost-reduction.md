@@ -151,7 +151,7 @@ Our order of preference was B with A as fallback, built only after the real run 
 ### To bring it back
 
 1. Paste the YAML step above into the frontmatter of `shared/renovate-repair.md` after `checkout:`, and the guard into `test/compile.sh`.
-2. `test/compile.sh`, commit, push, move `v1`.
+2. `test/compile.sh`, commit, push, release (new tag, move the `v0.x` alias).
 3. Recompile the consumer (`gh aw compile --approve`, new cache folder, pull request), re-run `ci` on a pull request that already carries an escalation, check with `gh aw audit`.
 4. Then decide between A and B for the limit above.
 

@@ -4,7 +4,7 @@ Shared building blocks for a Renovate-repair agent built on GitHub Agentic Workf
 
 ## Start here
 
-Read `README.md` for the architecture (flow and guardrails) and `docs/rollout-plan.md` for the decisions, verified facts (with commands to re-check them), the task list per phase and known pitfalls. The first consumer is `jonashackt/microservice-ui-nuxt-js`. Check the current state before acting (`git log`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`), the plan can be stale. The README's usage snippet is a sketch until `v1` is tagged, update it together with the real files.
+Read `README.md` for the architecture (flow and guardrails) and `docs/rollout-plan.md` for the decisions, verified facts (with commands to re-check them), the task list per phase and known pitfalls. The first consumer is `jonashackt/microservice-ui-nuxt-js`. Check the current state before acting (`git log`, `gh pr list -R jonashackt/microservice-ui-nuxt-js`), the plan can be stale. The README's usage snippet shows the real references (`@v0.1`), change it together with the consumers when the release line changes.
 
 ## Working rules
 

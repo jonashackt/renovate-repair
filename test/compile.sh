@@ -12,8 +12,8 @@
 #      the substituted parameters. A compile that succeeds but silently drops one
 #      of these is the failure this script is meant to catch.
 #
-# What it does not cover: remote resolution (owner/repo/path@v1). The fixture uses
-# local imports, so check @v1 in a real consumer after tagging.
+# What it does not cover: remote resolution (owner/repo/path@v0.1). The fixture uses
+# local imports, so check @v0.1 in a real consumer after tagging.
 #
 # Usage (needs the gh CLI with the gh-aw extension: gh extension install github/gh-aw):
 #   test/compile.sh
