@@ -347,6 +347,96 @@ Lesson from a fourth onboarding (`spring-boot-openapi-kong`, 2026-12-17): the op
 
 - [x] **Onboarding asks one question with three profiles instead of two silent defaults (2026-12-23, `docs/onboarding.md` step 2, written on `main` once pushed).** The goal of the setup is that Renovate and the agent do the work and the owner hardly has to. The first version of the guide asked "do majors merge?" and "may the agent migrate?" as two decisions and recommended the careful answer for both. In `spring-reactive-redis-messaging` the session took the owner's "yes" to the first as the end of the matter and left `migrations: never` as the default, so the owner had to ask for `majors` afterwards (PR #35 there, it switched the parameter and recompiled). Now: profile A (hands-off: no `major` rule, `migrations: majors`, what the owner's own repos run), B (majors merge, `migrations: never`), C (careful: `major.automerge: false`, `never`). The session asks for the letter, never picks one, recommends A when the tests start the application and cover the main paths and C otherwise, and re-asks whenever one of the two settings is changed later (they change each other's meaning). A change of `migrations` needs a recompile, the value is substituted at compile time. `docs/onboarding.md` steps 3 and 5 and the report-back section follow the profile. The decision table row "Automerge" still says the default for others is `major.automerge: false`: that stays the case for a repo whose owner picks C, the guide no longer makes it the silent default.
 
+## Options: keep the shared setup up to date in consumers (plan, nothing built)
+
+Two things to solve: (1) `v1` only reaches consumers through a hand-rolled recompile-PR per repo, and `gh-aw` itself (the extension, the actions in `.github/aw/actions-lock.json`, the skill pin) drifts. (2) The repo page on GitHub should show releases, so consumers and blog readers see what changed.
+
+### Option 1: Renovate maintains the lock files in the shared repo (simple, no consumer PRs)
+
+**How it works:** Renovate watches `renovate-repair` itself (already partially set up, `renovate.json` exists). When `gh-aw` releases a new version, Renovate bumps `actions-lock.json` and the skill pin in `renovate-repair`'s own `ci.yml`/workflow files. A `ci` run recompiles and validates. When the commit lands on `main` and the tag `v1` is moved, consumers pick it up on their next compile.
+
+**Steps:**
+1. Move the `v1` tag to the current `main` (it's one commit behind on `maven.md`).
+2. Enable Renovate in `renovate-repair` with a `customManagers` rule for the `gh-aw` version in `actions-lock.json` and a `customManagers` rule for the skill reference in the `renovate.json` of `renovate-repair` itself (for testing).
+3. Add a `ci` job that runs `gh aw compile` and fails if the lock file is stale (drift check in the repo itself).
+4. **Consumer side:** a weekly GitHub Actions workflow (`schedule: cron`) in each consumer runs `gh aw compile --approve --force-refresh-action-pins` and opens a PR if there is a diff. No agent, no AI credits. The workflow is a thin `.github/workflows/update-renew.md` or a reusable workflow in `renovate-repair`.
+5. **`gh-aw` version in the consumers:** Renovate in each consumer bumps the `gh-aw` install line (already works via `config:recommended`).
+
+**Pros:** No new infrastructure, Renovate already in the consumer repos. The drift check is the `ci` job.
+
+**Cons:** The consumer still needs the weekly workflow. The `gh-aw` extension install is unpinned (`gh extension install github/gh-aw`) and can break on a major release.
+
+**Effort:** Small.
+
+### Option 2: Immutable version tags and Renovate `customManager` in the consumers (no hand-rolled recompile)
+
+**How it works:** Instead of a moving `v1` tag, each release gets an immutable tag (`v1.0.1`, `v1.1.0`, ...). A `customManagers` regex rule in each consumer's `renovate.json` bumps the reference `jonashackt/renovate-repair/...@<tag>` in the thin workflow. A small deterministic workflow (no agent, no AI credits) then runs `gh aw compile --approve` and pushes the result with the app token (or opens a PR that the user merges).
+
+**Steps:**
+1. Release `renovate-repair` with immutable tags (semver). Each release moves `v1` as well (for the docs and the onboarding guide).
+2. Add a `customManagers` entry in each consumer's `renovate.json`:
+   ```json
+   {
+     "customType": "regex",
+     "managerFilePatterns": ["/.github/workflows/renovate-repair.md/"],
+     "matchStrings": ["jonashackt/renovate-repair/.*@(?<currentValue>v[\\d.]+)"],
+     "datasourceTemplate": "github-tags",
+     "depNameTemplate": "jonashackt/renovate-repair",
+     "extractVersionTemplate": "^v(?<version>.*)$"
+   }
+   ```
+3. Write a small update workflow in each consumer (or a reusable one in `renovate-repair`) that runs `gh aw compile --approve --force-refresh-action-pins` after a Renovate PR touches the thin workflow, and opens a PR with the new lock file.
+4. The `GITHUB_TOKEN` restriction applies: the app token needs "Workflows: Read and write" permission on the installation, otherwise the push fails with "refusing to allow a GitHub App to create or update workflow ... without `workflows` permission". The app is already installed in the consumers and has "Contents" and "Actions"; adding "Workflows" requires re-approval in the GitHub UI (the user does that).
+
+**Pros:** Consumers stay up to date automatically. No hand-rolled recompile. Renovate does the bump, the workflow does the recompile.
+
+**Cons:** More moving parts (immutable tags, `customManagers`, app permission change). The `GITHUB_TOKEN` workflow restriction needs the app permission bump, which is a UI step the user does once per repo (or once for the app and it applies everywhere).
+
+**Effort:** Medium.
+
+### Option 3: `gh aw upgrade` in a scheduled workflow (least custom code)
+
+**How it works:** `gh aw upgrade` already does exactly what we need: it applies codemods, bumps action versions in `actions-lock.json`, and recompiles. It has `--create-pull-request` and `--create-pull-request --auto-merge`. It can also run with `--repo owner/repo` or `--org`.
+
+**Steps:**
+1. A weekly scheduled workflow in each consumer (or one central workflow with `--org` / `--repos` for an organisation) installs `gh-aw`, runs `gh aw upgrade --create-pull-request --auto-merge --approve --yes`, and opens a PR.
+2. The PR touches `.github/workflows/*.lock.yml` and `.github/aw/actions-lock.json`. These are under `.github/workflows/`, so `GITHUB_TOKEN` cannot push them. The `--create-pull-request` flag in `gh aw upgrade` uses the `gh` CLI, which authenticates as the user or as a GitHub App, depending on the context. In CI, `gh` uses `GITHUB_TOKEN` by default, which hits the same restriction. The fix: pass the app token to `gh` before the upgrade step, or use the `--repo` flag with a PAT.
+3. The `renovate.json` in each consumer already has the rule to hide `.github/workflows/*.lock.yml` from Renovate, so the lock file changes are not double-managed.
+
+**Pros:** Less custom code. `gh aw upgrade` is the official tool.
+
+**Cons:** The `GITHUB_TOKEN` restriction still applies. The `--create-pull-request` flag in CI needs a token that can write to `.github/workflows/`. The `--org` mode only works for organisations, not for a personal account (no `--org` for the user's repos). The `--repo` mode works per repo. The `--create-pull-request --auto-merge` would auto-merge without a human looking, which is a decision the user has to make.
+
+**Effort:** Small to medium, depending on the token issue.
+
+### Option 4: GitHub Releases on the `renovate-repair` repo (for the repo page)
+
+**How it works:** Each `v1` move (or each feature release) gets a GitHub Release with a tag and a short changelog. The Releases page on the repo then shows the history. Consumers and blog readers can see what changed and when.
+
+**Steps:**
+1. Decide on a versioning scheme: semver (`v1.0.0`, `v1.1.0`, ...) or date-based (`v1-2026-12-24`). Semver is cleaner for the `customManagers` option above.
+2. Add a `release.yml` workflow (or a manual step) that creates a GitHub Release when `main` changes in a meaningful way (new feature, new `v1` tag). The release body can be a short changelog (manual or generated from commits since the last tag).
+3. The `v1` tag moves to the new commit (force-push, as now). The release points at the commit, not at the tag.
+4. Renovate can watch the releases (with the `customManagers` option) or the consumers can read the release notes to know what changed.
+
+**Pros:** The repo page shows releases. Consumers and blog readers see the history.
+
+**Cons:** A manual step (create the release) unless a workflow does it automatically. The `v1` tag and the release tag are different (the release points at the commit, the tag moves).
+
+**Effort:** Small.
+
+### Recommendation
+
+**Short term (now):** Option 4 (GitHub Releases) plus a minimal version of Option 1 (move `v1`, enable Renovate in `renovate-repair`, add a drift check in `ci`). This stops the drift in the shared repo and gives the repo page a history, with the least effort.
+
+**Medium term (after the Qwen test):** Option 2 (immutable tags and `customManagers` in consumers) plus the app permission bump for "Workflows". This removes the hand-rolled recompile and keeps consumers up to date automatically.
+
+**Option 3** is worth trying after Option 2 is in place, as a way to reduce the custom workflow code, but it is not urgent.
+
+**Do not build Option 3 before Option 2 is confirmed to work**, because the token issue is the same in both, and Option 2 gives more control over what the consumers see.
+
+---
+
 ## Expectations and known warnings
 
 Experience from the tutorial repo (Maven), to be confirmed in further repos:
