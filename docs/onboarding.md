@@ -160,3 +160,25 @@ Do not trigger agent runs yourself without telling the user, each costs money (r
 ## What to report back
 
 Findings table, the changes you made (as a branch or pull request, including which version files you created and which workflow steps you switched), the user's open steps and, after the test, what happened. Name every optional extra from step 2 with its outcome: offered and accepted, offered and declined, or not applicable. Name the profile of step 2 with the user's letter and the two values it set (the `major` rule, `migrations`). Name the update workflow (step 5, item 6): copied, and whether the user confirmed the App permission `Workflows` and started it once with the result. A missing line is a defect of the onboarding. If the Maven reference or this file was wrong or missing something, say what, so it can be fixed in [`jonashackt/renovate-repair`](https://github.com/jonashackt/renovate-repair).
+
+## Moving an already onboarded repository to a newer line
+
+Only the step from `v0.1` to `v0.2` needs you. Inside a line (`v0.2.x`) the weekly update workflow moves the pins, and a new minor line (`v0.3`, ...) is rolled out by Renovate with the preset from step 7 (the update workflow recompiles the lock file on the Renovate branch). A new repository is onboarded on `v0.2` directly and needs none of this.
+
+The step from `v0.1` to `v0.2` changes the thin workflow: the engine block and `max-ai-credits: 600` move into the import (Qwen is the default, cap 300), the references, the badge key and `renovate.json` change, and the update workflow is replaced by a new one. A script does all of it and stops with an error when the repository differs from the standard:
+
+1. **Ask the user one thing, and only if the repository is in profile C (careful):** keep Sonnet for it (`--keep-sonnet`) or switch to Qwen like the others. Without an answer use Qwen. Anything else you do not need to ask.
+2. Work in a clean clone of the default branch and get the script with its template:
+   ```bash
+   git clone --depth 1 https://github.com/jonashackt/renovate-repair.git /tmp/renovate-repair
+   /tmp/renovate-repair/scripts/move-to-v0.2.sh .            # or: move-to-v0.2.sh --keep-sonnet .
+   ```
+   It needs the gh CLI with the gh-aw extension (`gh extension install github/gh-aw`). It changes files and compiles, it never commits or pushes.
+3. **If it stops with an error, do not work around it.** The message names the deviation (another engine block, a cap other than 600, references not on `@v0.1`). Report it to the user and ask. The files it expects are the ones of a standard onboarding, see step 5.
+4. Read `git diff` and check it against this list, nothing else should change: in `.github/workflows/renovate-repair.md` both references on `@v0.2`, the `engine:` block and `max-ai-credits: 600` gone (with `--keep-sonnet`: `engine:` with only `model: claude-sonnet-5` and the cap kept), everything else as it was (`pre-agent-steps`, `tools`, `network`, `with:` stay, this is the part you read carefully in a repository like `spring-boot-openapi-kong`); the badge key in `README.md` on `%40v0.2%27`; the preset `github>jonashackt/renovate-repair//renovate/consumer` in `extends` of `renovate.json`; the new `update-renovate-repair.yml`; the lock file and `.github/aw/` recompiled with one import cache folder left.
+5. **Commit and push only after the user says so**, to the default branch if it is not protected, otherwise as a pull request. One commit, message for example "Move to renovate-repair v0.2".
+6. Verify and report numbers, not conclusions:
+   - `gh workflow run update-renovate-repair -R OWNER/REPO`, then the run: "Nothing to update." with all steps green.
+   - the `ci` run after your push is green.
+   - after the next Renovate run the repository has no issue "Action Required: Fix Renovate Configuration" (a broken preset stops every Renovate pull request of the repository).
+   - in the lock file: `ANTHROPIC_MODEL` (Qwen `tensorx/qwen4-35b-a3b` for the agent, `claude-sonnet-5` for the detection), `GH_AW_MAX_AI_CREDITS` (`300`, or `600` with `--keep-sonnet`), `maxCacheMisses` 20.
