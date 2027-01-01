@@ -113,9 +113,9 @@ What a repo needs (details are worked out in the plan):
        - "npm:*"
        - "node:*"
    skills:
-     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v0.2
+     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v0.3
    imports:
-     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v0.2
+     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v0.3
        with:
          stack: npm
          migrations: never   # or majors, see "How hands-off should it be" below
@@ -189,10 +189,10 @@ Package rules override the top-level setting.
 A badge for the README of a repo that runs `renovate-repair`. Replace `<owner>/<repo>` and the branch (`main`) with yours:
 
 ```markdown
-[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.2%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
+[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.3%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
 ```
 
-It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v0.2`). The key in the query contains the tag: a repo that moves to a newer line has to change it, otherwise the badge says "no result" (shields cannot filter by the repository field, a wildcard would also show the gh-aw version).
+It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v0.3`). The key in the query contains the tag: a repo that moves to a newer line has to change it, otherwise the badge says "no result" (shields cannot filter by the repository field, a wildcard would also show the gh-aw version).
 
 ## What it costs
 
@@ -248,7 +248,7 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 
 ## Keeping a repo up to date
 
-A repo runs the version that was last compiled, not the tag's current content. The references point at the moving alias of a release line (`@v0.2`), the fixed tags (`v0.2.0`, `v0.2.1`, ...) are the [releases](https://github.com/jonashackt/renovate-repair/releases). When a new release moves the alias, a consumer only sees it after `gh aw compile --approve --force-refresh-action-pins` (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`, and the old cache folder has to be deleted.
+A repo runs the version that was last compiled, not the tag's current content. The references point at the moving alias of a release line (`@v0.3`), the fixed tags (`v0.3.0`, ...) are the [releases](https://github.com/jonashackt/renovate-repair/releases). When a new release moves the alias, a consumer only sees it after `gh aw compile --approve --force-refresh-action-pins` (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`, and the old cache folder has to be deleted.
 
 A weekly workflow does this in each consumer: copy [`templates/update-renovate-repair.yml`](templates/update-renovate-repair.yml), it opens a pull request with the new pins. It needs the `renovate-repair` App with the `Workflows: Read and write` permission, because `GITHUB_TOKEN` may not write under `.github/workflows/` and its pull requests start no `ci` run. New release lines reach a repo through Renovate: add `"github>jonashackt/renovate-repair//renovate/consumer"` to `extends` in its `renovate.json`. The preset bumps the references in the thin workflow and the badge key, the same workflow recompiles the lock file on the Renovate branch (mode 2, on a pull request of `renovate[bot]`) and Renovate merges a minor line when `ci` is green. A new major line is never merged without a person. **Release lines:** a minor line (`v0.2`, `v0.3`, ...) must keep every thin workflow of the previous release compiling: new inputs are optional with a default, nothing moves between the thin workflow and the import. `test/compile.sh` compiles a frozen thin workflow (`test/consumer-prev`) against the current `shared/` and fails otherwise. A change that needs the thin workflow to change is not a minor: it needs a new line and a one-time edit in every consumer. `v0.2.2` did that once, while `v0.2` had a single consumer (the `engine` block moved into the import).
 

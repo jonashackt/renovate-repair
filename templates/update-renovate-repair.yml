@@ -2,7 +2,7 @@ name: update-renovate-repair
 
 # Keeps the generated renovate-repair files in step with the release line, in two modes:
 #
-# 1. Weekly (and by hand): resolves the reference (@v0.2) to the newest commit of that line again,
+# 1. Weekly (and by hand): resolves the reference (@vX.Y) to the newest commit of that line again,
 #    refreshes the gh-aw pins and opens a pull request if something changed.
 # 2. On a Renovate pull request that moves the reference to a new line (preset
 #    github>jonashackt/renovate-repair//renovate/consumer): recompiles the lock file and pushes that
@@ -66,12 +66,12 @@ jobs:
 
       - name: Resolve the renovate-repair reference again and refresh the gh-aw pins
         run: |
-          # compile --force-refresh-action-pins resolves @v0.2 to the newest commit of that line and
+          # compile --force-refresh-action-pins resolves @vX.Y to the newest commit of that line and
           # rewrites the skill pin and the import cache. The compiler is the one just installed, so it
           # also writes its own gh-aw-actions version into the lock file.
           gh aw compile --approve --force-refresh-action-pins
           # upgrade applies the codemods for deprecated frontmatter fields and compiles again.
-          # --no-actions keeps the references as they are: without it upgrade rewrites @v0.2 to a fixed
+          # --no-actions keeps the references as they are: without it upgrade rewrites @vX.Y to a fixed
           # tag, which then no longer follows the line (and breaks the badge and the Renovate preset).
           # --no-skill keeps the dispatcher skill folder out of the repository.
           gh aw upgrade --no-skill --no-actions --approve
