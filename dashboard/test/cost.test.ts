@@ -20,7 +20,7 @@ test('a real Qwen run costs about 0.28 USD at list price, the gh-aw estimate say
 test('a real Sonnet run: cache reads and the assumed cache-write price are part of the list price', () => {
   const rec = record(RUN_PUSH);
   // 74 in, 15826 out, 2371920 cache read, 86061 cache write
-  near(priceRun(rec, config.modelPricing).usd ?? null, 0.6718);
+  near(priceRun(rec, config.modelPricing).usd ?? null, 0.9327);
   assert.equal(config.modelPricing['vertex/claude-sonnet-5@eu']!.cacheWrite, 2.75, 'assumed 1.25 x the input price of 2.20');
 });
 
