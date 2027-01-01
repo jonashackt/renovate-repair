@@ -2,61 +2,61 @@
   "repositories": [
     {
       "name": "jonashackt/microservice-api-spring-boot",
-      "version": "v0.1",
+      "version": "v0.2",
       "stack": "maven,npm",
       "ciWorkflow": "build-publish",
       "firstRunAt": "2026-12-16T09:26:07.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/microservice-ui-nuxt-js",
-      "version": "v0.1",
+      "version": "v0.3",
       "stack": "npm",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-11T15:34:16.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/restexamples",
-      "version": "v0.1",
+      "version": "v0.3",
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-23T10:51:08.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/spring-boot-buildpack",
-      "version": "v0.1",
+      "version": "v0.2",
       "stack": "maven",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-23T10:31:56.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/spring-boot-openapi-kong",
-      "version": "v0.1",
+      "version": "v0.2",
       "stack": "maven",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-17T12:38:02.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/spring-boot-rest-clientcertificate",
-      "version": "v0.1",
+      "version": "v0.3",
       "stack": "maven",
       "ciWorkflow": "github",
       "firstRunAt": "2026-12-31T14:51:12.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
@@ -66,27 +66,27 @@
       "stack": "maven",
       "ciWorkflow": "github",
       "firstRunAt": "2027-01-01T12:53:00.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/spring-rabbitmq-messaging-microservices",
-      "version": "v0.1",
+      "version": "v0.2",
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-17T10:53:30.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     },
     {
       "name": "jonashackt/spring-reactive-redis-messaging",
-      "version": "v0.1",
+      "version": "v0.3",
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-23T15:10:11.000Z",
-      "lastCollectedAt": "2027-01-01T20:07:33.529Z",
+      "lastCollectedAt": "2027-01-01T22:00:59.716Z",
       "status": "ok",
       "note": null
     }
@@ -96,12 +96,12 @@
       "installation",
       "search"
     ],
-    "candidates": 10,
-    "configured": 9,
+    "candidates": 11,
+    "configured": 10,
     "notConfigured": 1,
     "private": 0,
     "archived": 0,
-    "unapproved": 0,
+    "unapproved": 1,
     "approvedMissing": []
   }
 }
