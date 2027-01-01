@@ -1,0 +1,44 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "Rolls out new release lines (minor) of renovate-repair in a consumer repository: bumps the references in the thin workflow and the badge key in the README, merges when CI is green. The update workflow recompiles the lock file on the Renovate branch.",
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Skill and import reference in the thin workflow, both on the alias of a release line (vX.Y)",
+      "managerFilePatterns": ["/^\\.github/workflows/renovate-repair\\.md$/"],
+      "matchStrings": [
+        "jonashackt/renovate-repair/(?:shared|skills)/[^@\\s]+@(?<currentValue>v\\d+\\.\\d+)(?=\\s|$)"
+      ],
+      "depNameTemplate": "jonashackt/renovate-repair",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)$"
+    },
+    {
+      "customType": "regex",
+      "description": "Badge key in the README, it contains the tag of the skill pin (see README of renovate-repair)",
+      "managerFilePatterns": ["/^README\\.md$/"],
+      "matchStrings": [
+        "jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40(?<currentValue>v\\d+\\.\\d+)%27"
+      ],
+      "depNameTemplate": "jonashackt/renovate-repair",
+      "datasourceTemplate": "github-tags",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)$"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "One pull request for all references, merged by Renovate once CI is green. Minor lines keep every thin workflow compiling (test/consumer-prev in renovate-repair).",
+      "matchDepNames": ["jonashackt/renovate-repair"],
+      "groupName": "renovate-repair",
+      "groupSlug": "renovate-repair",
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "A new major line may need changes in the thin workflow: never merged without a person",
+      "matchDepNames": ["jonashackt/renovate-repair"],
+      "matchUpdateTypes": ["major"],
+      "automerge": false
+    }
+  ]
+}
