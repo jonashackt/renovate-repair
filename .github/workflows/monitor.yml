@@ -11,12 +11,12 @@ on:
         required: false
         default: ""
       deploy:
-        description: "Publish the built dashboard to GitHub Pages"
+        description: "Publish the built dashboard to GitHub Pages (uncheck for a dry run that only collects and builds)"
         type: boolean
-        default: false
-  # The schedule stays off until the configuration and the public data are approved.
-  # schedule:
-  #   - cron: "17 */6 * * *"
+        default: true
+  # Scheduled runs collect, build and publish. Every 6 hours, at an odd minute to stay out of the busy slots.
+  schedule:
+    - cron: "17 */6 * * *"
   push:
     paths:
       - "dashboard/**"
@@ -210,9 +210,9 @@ jobs:
         with:
           path: dashboard/dist
 
-  # Publishing is a separate, explicit decision: run the workflow with deploy = true.
+  # Publishes after every collection: scheduled runs always, manual runs unless deploy is unchecked.
   deploy:
-    if: ${{ inputs.deploy }}
+    if: ${{ github.event_name == 'schedule' || inputs.deploy }}
     needs: build
     runs-on: ubuntu-latest
     permissions:

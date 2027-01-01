@@ -28,6 +28,6 @@ Language, commit and push habits are in the owner's global `~/.claude/CLAUDE.md`
 
 - Work in `dashboard/`: `npm test`, `npm run check`, `npm run data` (real GitHub, needs `gh` and the gh-aw extension), `npm run dev`. Pure logic lives in `dashboard/lib/` and is unit tested, the scripts take a `Gh` object so tests use a fake.
 - `approved` in `dashboard/config/monitor.json` is the owner's public release of repository names. Never add a repository to it on your own, and never write names of private or unapproved repositories into a data file or a log. Data files are public (data branch, Pages).
-- Generated data (`dashboard/data/`, `dashboard/src/data/`) is git-ignored, do not hand-edit it. The schedule in `monitor.yml` and the Pages deployment stay off until the owner says so.
+- Generated data (`dashboard/data/`, `dashboard/src/data/`) is git-ignored, do not hand-edit it. `monitor.yml` publishes to Pages after every collection. It runs every 6 hours (`schedule:`), do not change the schedule or switch the deployment off without asking.
 - gh-aw facts that bit us: `gh aw logs --json` cuts off at 10 runs without `-c` and needs `-v` for model and tokens, it has no skipped or cancelled runs (use the Actions API), `gh aw outcomes` does not exist in v1.4.8, and every AIC is an estimate of the agent job only (no threat detection, median price for unknown models). That is why the main cost figure is tokens times the Requesty list price (`modelPricing` in the config, applied when the dataset is built), with the AIC estimate as a labelled fallback.
 

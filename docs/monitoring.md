@@ -144,9 +144,9 @@ Nothing is enabled yet. In this order:
 
 1. **Review** [`dashboard/config/monitor.json`](../dashboard/config/monitor.json): the `approved` list is the public release of those repository names, `modelPricing` is the price list the costs come from (and is published with the data), and `modelNotes` is free text shown next to a model.
 2. **Secret:** `gh secret set GHAPP_PRIVATE_KEY -R jonashackt/renovate-repair < ~/.config/renovate-repair/private-key.pem`. The App must be installed on the repositories to monitor (it is already, for the repair).
-3. **First run:** `gh workflow run monitor.yml -R jonashackt/renovate-repair` (leave `deploy` off). Check the step summary, the `monitor-data` branch and the `monitor-data` artifact. This is also the first live test of the `installation` source: if it is skipped with a warning, the `search` source still finds the repositories.
-4. **Pages:** Settings, Pages, Source: GitHub Actions. Then run the workflow with `deploy = true`.
-5. **Schedule:** when the public data looks right, uncomment the `schedule:` block in `monitor.yml`. It is intentionally off.
+3. **First run:** `gh workflow run monitor.yml -R jonashackt/renovate-repair -f deploy=false` (a dry run). Check the step summary, the `monitor-data` branch and the `monitor-data` artifact. This is also the first live test of the `installation` source: if it is skipped with a warning, the `search` source still finds the repositories.
+4. **Pages:** Settings, Pages, Source: GitHub Actions. From then on every collection is published, a manual run can be turned into a dry run by unchecking `deploy`.
+5. **Schedule:** `monitor.yml` runs every 6 hours (`17 */6 * * *`) and publishes each time. To pause it, comment the `schedule:` block out. GitHub also pauses scheduled workflows of a public repository after 60 days without repository activity, a manual run or a commit wakes them up again.
 
 Renovate keeps the `gh-aw` pin in `monitor.yml` and `ci.yml` in sync (regex manager in `renovate.json`).
 

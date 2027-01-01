@@ -8,6 +8,7 @@
 ![Spring Boot](https://img.shields.io/badge/Spring%20Boot-supported-rgb(109%2C%20179%2C%2063)?logo=springboot&logoColor=white)
 ![Node.js](https://img.shields.io/badge/Node.js%20%2F%20npm-supported-rgb(51%2C%20153%2C%2051)?logo=nodedotjs&logoColor=white)
 [![License](https://img.shields.io/github/license/jonashackt/renovate-repair?color=rgb(9%2C%20105%2C%20218))](LICENSE)
+[![dashboard](https://img.shields.io/badge/dashboard-live-rgb(9%2C%20105%2C%20218))](https://jonashackt.github.io/renovate-repair/)
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 
@@ -310,7 +311,7 @@ A dashboard shows, across every repository that runs renovate-repair, how often 
 cd dashboard && npm ci && npm run data && npm run dev
 ```
 
-Publishing is a separate decision: repositories are only shown if they are public and listed in `dashboard/config/monitor.json`, and the workflow `monitor.yml` has no schedule and no deployment until you turn them on. Architecture, metric definitions, security and the setup steps are in [docs/monitoring.md](docs/monitoring.md).
+Publishing is a separate decision: repositories are only shown if they are public and listed in `dashboard/config/monitor.json`, and the workflow `monitor.yml` publishes to GitHub Pages after every collection. It runs every 6 hours. Architecture, metric definitions, security and the setup steps are in [docs/monitoring.md](docs/monitoring.md).
 
 ## Why a separate repo and not a copy per repo
 
