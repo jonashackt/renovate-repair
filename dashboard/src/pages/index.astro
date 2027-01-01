@@ -98,7 +98,7 @@ const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
 
         <section class="mt-10">
           <h2 class="t-ink text-xl font-semibold">Repositories</h2>
-          <p class="t-faint text-sm">The ring shows the repair success rate, the numbers below the spend.</p>
+          <p class="t-faint text-sm">The ring shows how the pull requests ended: <span class="t-good">repaired</span>, <span class="t-warn">escalated to a human</span> and <span class="t-bad">failed</span>. The number is the share that was repaired. The numbers below are the spend.</p>
           <div id="repos" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
         </section>
 
@@ -125,12 +125,14 @@ const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
             <summary class="t-link cursor-pointer text-sm">How the metrics are defined</summary>
             <dl class="t-mut mt-3 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
               <div><dt class="t-ink font-medium">Agent run</dt><dd>A run where the agent actually started. Skipped runs (green build) and cancelled runs are workflow runs, not agent runs.</dd></div>
-              <div><dt class="t-ink font-medium">Repaired</dt><dd>A fix was pushed and the CI run on that commit is green. A successful workflow run alone is not a repair.</dd></div>
+              <div><dt class="t-ink font-medium">Repaired (run)</dt><dd>A fix was pushed and the CI run on that commit is green. A successful workflow run alone is not a repair.</dd></div>
+              <div><dt class="t-ink font-medium">Pull request repaired</dt><dd>A pull request the agent worked on counts as repaired if any of its runs repaired it, however many tries it took. Escalated: the agent only escalated. Failed: nothing worked.</dd></div>
+              <div><dt class="t-ink font-medium">PR repair rate</dt><dd>Repaired pull requests divided by repaired, escalated and failed ones. An escalation is a deliberate stop, not a failure, but a person had to finish it, so it is not counted as repaired.</dd></div>
               <div><dt class="t-ink font-medium">Merged</dt><dd>The pull request of a repair was merged. Tracked separately, a repair can wait for a human to merge.</dd></div>
               <div><dt class="t-ink font-medium">Failed</dt><dd>No working fix: the CI stayed red after the push, or the run itself failed or timed out.</dd></div>
               <div><dt class="t-ink font-medium">Escalated</dt><dd>The agent stopped on purpose and left a review comment for a human.</dd></div>
               <div><dt class="t-ink font-medium">No-op, open, unknown</dt><dd>No-op: finished without a push or a comment. Open: fix pushed, CI result not known yet. Unknown: no gh-aw telemetry, so no evidence.</dd></div>
-              <div><dt class="t-ink font-medium">Success rate</dt><dd>Repaired divided by repaired, failed and escalated runs. No-op, open and unknown runs are left out.</dd></div>
+              <div><dt class="t-ink font-medium">Run success rate</dt><dd>Repaired runs divided by repaired, failed and escalated runs. Every retry on the same pull request counts, so it looks worse than the PR repair rate. Runs without a pull request link (workflow failures, no-ops) only appear here.</dd></div>
               <div><dt class="t-ink font-medium">Input tokens</dt><dd>Everything sent to the model, including cache reads and writes. With prompt caching that is most of it.</dd></div>
               <div><dt class="t-ink font-medium">Cost</dt><dd>Tokens of a run (input, output, cache read, cache write) times the Requesty list price of its model. Where that is not possible, gh-aw's estimate. Unknown stays unknown.</dd></div>
               <div><dt class="t-ink font-medium">Cost per repair</dt><dd>All known spend, including failed and escalated runs, divided by repairs.</dd></div>
@@ -172,6 +174,13 @@ const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
     const health = () => (isLight()
       ? { healthy: '#0f9d6b', attention: '#d33b3b', idle: '#94a3b8' }
       : { healthy: '#34d399', attention: '#f87171', idle: '#64748b' });
+    // Ring segments: how the pull requests of a repository ended. Escalations are a deliberate stop and have their own color.
+    const outcomeColors = () => (isLight() ? { good: '#0f9d6b', warn: '#b7791f', bad: '#d33b3b' } : { good: '#34d399', warn: '#fbbf24', bad: '#f87171' });
+    const prRing = (r: { prs: number; prsRepaired: number; prsEscalated: number; prsFailed: number }) => {
+      const decided = r.prsRepaired + r.prsEscalated + r.prsFailed;
+      const c = outcomeColors();
+      return decided ? [{ share: r.prsRepaired / decided, color: c.good }, { share: r.prsEscalated / decided, color: c.warn }, { share: r.prsFailed / decided, color: c.bad }] : [];
+    };
     const grad = (c: string, a: number) => ({ type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c + Math.round(a * 255).toString(16).padStart(2, '0') }, { offset: 1, color: c + '00' }] });
     const badge: Record<Outcome, string> = { repaired: 't-badge-ok', failed: 't-badge-bad', escalated: 't-badge-warn', running: 't-badge-run', pending: 't-badge-run', noop: 't-badge-neutral', unknown: 't-badge-neutral' };
     const ghUrl = (repo: string, path: string) => `https://github.com/${repo}${path}`;
@@ -205,12 +214,12 @@ const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
         `<div class="t-card rounded-2xl p-4"><p class="t-mut text-xs">${label}</p><p class="mt-1.5 text-2xl font-semibold tabular-nums ${accent}">${value}</p><p class="t-faint mt-1 text-xs">${sub}</p></div>`;
       $('kpis').innerHTML = [
         card('Cost per successful repair', fmtUsd(s.costPerRepair), 'all spend / repairs', 't-accent'),
-        card('Repaired', fmtInt(s.repaired), `${fmtInt(s.merged)} merged`, 't-good'),
-        card('Success rate', fmtPct(s.successRate), `of ${fmtInt(s.decided)} decided runs`),
+        card('Pull requests repaired', fmtInt(s.prsRepaired), `of ${fmtInt(s.prs)} PRs, ${fmtInt(s.prsMerged)} merged`, 't-good'),
+        card('PR repair rate', fmtPct(s.prRepairRate), `${fmtInt(s.prsEscalated)} escalated, ${fmtInt(s.prsFailed)} failed · runs alone: ${fmtPct(s.successRate)}`),
         card('Repositories', String(s.repos), 'registered'),
-        card('Agent runs', fmtInt(s.agentRuns), `${fmtInt(s.workflowRuns)} workflow runs, ${fmtInt(s.skipped)} skipped`),
-        card('Failed', fmtInt(s.failed), 'no working fix', 't-bad'),
-        card('Escalations', fmtInt(s.escalated), 'need a human', 't-warn'),
+        card('Agent runs', fmtInt(s.agentRuns), `${s.avgAttemptsPerPr === null ? 'n/a' : s.avgAttemptsPerPr.toFixed(1)} per PR, ${fmtInt(s.skipped)} skipped runs`),
+        card('Failed runs', fmtInt(s.failed), 'no working fix, retries included', 't-bad'),
+        card('Escalated runs', fmtInt(s.escalated), `${fmtInt(s.prsEscalated)} PRs ended with a human`, 't-warn'),
         card('Tokens in / out', `${fmtTokens(s.inputTokens)} / ${fmtTokens(s.outputTokens)}`, `${fmtInt(s.requests)} model requests`),
       ].join('');
 
@@ -280,10 +289,10 @@ const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
       $('repos').innerHTML = repos.map((r) => `
         <article class="t-card t-repo min-w-0 rounded-2xl p-5" style="--g:${H[r.health]}">
           <div class="flex items-center gap-4">
-            <div class="t-ink">${ring(r.successRate, H[r.health], 'var(--card-solid)', 'var(--track)', 58)}</div>
+            <div class="t-ink" title="Pull requests: ${r.prsRepaired} repaired, ${r.prsEscalated} escalated, ${r.prsFailed} failed">${ring(prRing(r), r.prRepairRate, 'var(--card-solid)', 'var(--track)', 58)}</div>
             <div class="min-w-0">
               <a class="t-ink t-hover-link block truncate font-medium" href="${ghUrl(r.name, '')}" target="_blank" rel="noopener">${esc(shortRepo(r.name))}</a>
-              <p class="t-faint truncate text-xs">${[r.version, r.stack].filter(Boolean).map((x) => esc(x!)).join(' · ') || 'renovate-repair'} · ${r.agentRuns} runs · ${r.repaired} repaired</p>
+              <p class="t-faint truncate text-xs">${[r.version, r.stack].filter(Boolean).map((x) => esc(x!)).join(' · ') || 'renovate-repair'} · ${r.prs} ${r.prs === 1 ? 'PR' : 'PRs'}, ${r.prsRepaired} repaired · ${r.agentRuns} ${r.agentRuns === 1 ? 'run' : 'runs'}</p>
             </div>
           </div>
           <div class="mt-4 flex items-baseline justify-between"><span class="t-ink text-xl font-semibold tabular-nums">${fmtUsd(r.usd)}</span><span class="t-mut text-xs">${fmtUsd(r.costPerRepair)} per repair</span></div>

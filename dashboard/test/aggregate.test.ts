@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { attemptOnPr, byModel, byRepo, dailySeries, DAY, filterRuns, inputTotal, needsHuman, summarize } from '../lib/aggregate.ts';
+import { attemptOnPr, byModel, byRepo, dailySeries, DAY, filterRuns, inputTotal, needsHuman, prResults, summarize } from '../lib/aggregate.ts';
 import { estimatedUsd, priceRun } from '../lib/cost.ts';
 import { makeRun, repo } from './helpers.ts';
 import type { RunRecord } from '../lib/types.ts';
@@ -161,4 +161,67 @@ test('summary uses list prices where available and reports the fallback and the 
   const models = byModel([listed, fallback]);
   assert.equal(models.find((m) => m.model === 'other/model')!.listPriced, 0);
   assert.equal(models.find((m) => m.model === 'vertex/claude-sonnet-5@eu')!.usdGhAw, 50);
+});
+
+const pr = (n: number, state: 'open' | 'merged' = 'merged') => ({ number: n, title: null, state, mergedAt: null });
+
+test('pull request outcome: retries that end in a repair make the PR repaired', () => {
+  const list = [
+    makeRun({ runId: 1, createdAt: at(3), outcome: 'failed', failReason: 'ci_red', ci: 'red', pr: pr(7) }),
+    makeRun({ runId: 2, createdAt: at(2), outcome: 'failed', failReason: 'ci_red', ci: 'red', pr: pr(7) }),
+    makeRun({ runId: 3, createdAt: at(1), outcome: 'repaired', pr: pr(7) }),
+  ];
+  const res = prResults(list);
+  assert.equal(res.length, 1);
+  assert.deepEqual(res[0], { repo: 'acme/app', number: 7, outcome: 'repaired', runs: 3, merged: true });
+  const s = summarize(list, 1);
+  assert.equal(s.successRate, 1 / 3, 'the run level still shows the two failed tries');
+  assert.equal(s.prRepairRate, 1, 'the pull request level shows that the PR was repaired');
+  assert.equal(s.prsRepaired, 1);
+  assert.equal(s.prsMerged, 1);
+});
+
+test('pull request outcome: escalated, failed and open pull requests', () => {
+  const list = [
+    makeRun({ runId: 1, outcome: 'escalated', escalated: true, fixCommit: null, ci: null, pr: pr(1, 'open') }),
+    makeRun({ runId: 2, outcome: 'failed', failReason: 'ci_red', ci: 'red', pr: pr(2, 'open') }),
+    makeRun({ runId: 3, outcome: 'pending', ci: 'pending', pr: pr(3, 'open') }),
+    makeRun({ runId: 4, outcome: 'escalated', escalated: true, fixCommit: null, ci: null, pr: pr(4, 'open') }),
+    makeRun({ runId: 5, outcome: 'pending', ci: 'pending', pr: pr(4, 'open') }),
+    makeRun({ runId: 6, outcome: 'repaired', pr: pr(5) }),
+  ];
+  const byNumber = new Map(prResults(list).map((p) => [p.number, p.outcome]));
+  assert.equal(byNumber.get(1), 'escalated');
+  assert.equal(byNumber.get(2), 'failed');
+  assert.equal(byNumber.get(3), 'open');
+  assert.equal(byNumber.get(4), 'open', 'a pending fix after an escalation is not decided yet');
+  assert.equal(byNumber.get(5), 'repaired');
+  const s = summarize(list, 1);
+  assert.equal(s.prs, 5);
+  assert.equal(s.prRepairRate, 1 / 3, 'repaired / (repaired + escalated + failed), open PRs are left out');
+  assert.equal(s.prsEscalated, 1);
+  assert.equal(s.prsOpen, 2);
+});
+
+test('runs without a pull request link are not part of the pull request figures', () => {
+  const list = [makeRun({ runId: 1, outcome: 'failed', failReason: 'workflow_failure', fixCommit: null, ci: null, pr: null }), makeRun({ runId: 2, outcome: 'noop', fixCommit: null, ci: null, pr: null })];
+  const s = summarize(list, 1);
+  assert.equal(s.prs, 0);
+  assert.equal(s.prRepairRate, null);
+  assert.equal(s.failed, 1, 'the failed run is still counted on the run level');
+});
+
+test('repository health: a failed try that a later run repaired is fine, an unresolved failure is not', () => {
+  const recent = (daysAgo: number) => new Date(NOW_MS - daysAgo * DAY).toISOString();
+  const fixed = [
+    makeRun({ runId: 1, createdAt: recent(2), outcome: 'failed', failReason: 'ci_red', ci: 'red', pr: pr(7) }),
+    makeRun({ runId: 2, createdAt: recent(1), outcome: 'repaired', pr: pr(7) }),
+  ];
+  const f = { days: 30, repos: new Set(['acme/app']) };
+  assert.equal(byRepo({ repositories: [repo] }, fixed, f, NOW_MS)[0]!.health, 'healthy');
+  const stuck = [makeRun({ runId: 3, createdAt: recent(1), outcome: 'failed', failReason: 'ci_red', ci: 'red', pr: pr(8) })];
+  assert.equal(byRepo({ repositories: [repo] }, stuck, f, NOW_MS)[0]!.health, 'attention');
+  const noPrFailure = [makeRun({ runId: 4, createdAt: recent(1), outcome: 'failed', failReason: 'workflow_failure', fixCommit: null, ci: null, pr: null })];
+  assert.equal(byRepo({ repositories: [repo] }, noPrFailure, f, NOW_MS)[0]!.health, 'attention', 'a failure without a PR cannot be resolved by a later run');
+  assert.equal(byRepo({ repositories: [repo] }, [], f, NOW_MS)[0]!.health, 'idle');
 });

@@ -8,7 +8,13 @@ import type { Dataset, Filter, RepositoryRecord, RunRecord } from './types.ts';
 // - successful repair: a fix was pushed AND the CI run after the push is green
 // - failed repair:     no working fix (CI still red, workflow failure, timeout)
 // - escalation:        the agent stopped on purpose and left a review comment
-// - success rate:      repaired / (repaired + failed + escalated); noop, pending, running and unknown are not decided yet or not informative
+// - run success rate:  repaired / (repaired + failed + escalated) over agent runs. Retries on one pull request count each, which
+//                      makes the rate look worse than the agent is.
+// - pull request:      an agent run that names a pull request belongs to it. The PR is repaired if any of its runs repaired it,
+//                      open if a run is still pending or running, escalated if the agent only escalated, failed if nothing worked.
+// - PR repair rate:    repaired PRs / (repaired + escalated + failed PRs). An escalation is a deliberate stop, not a failure, but a
+//                      person had to finish the job, so it is not counted as repaired.
+//                      Runs without a pull request link (workflow failures, no-ops) are not part of the PR figures.
 // - merged:            a successful repair whose pull request was merged (tracked separately from the repair itself)
 // - cost:              tokens of the run at the price list of its model (see cost.ts). Where that is not possible,
 //                      gh-aw's estimate (AI Credits of the agent job, 1 AIC = 0.01 USD, without the threat detection job).
@@ -31,6 +37,34 @@ export const isAgent = (r: RunRecord) => r.kind === 'agent' || r.kind === 'runni
  */
 export const inputTotal = (r: Pick<RunRecord, 'inputTokens' | 'cacheReadTokens' | 'cacheWriteTokens'>): number | null =>
   r.inputTokens === null ? null : r.inputTokens + (r.cacheReadTokens ?? 0) + (r.cacheWriteTokens ?? 0);
+
+export type PrOutcome = 'repaired' | 'escalated' | 'failed' | 'open';
+
+export interface PrResult {
+  repo: string;
+  number: number;
+  outcome: PrOutcome;
+  runs: number;
+  merged: boolean;
+}
+
+/** The outcome per pull request that the agent worked on, from the runs that name it. */
+export function prResults(runs: RunRecord[]): PrResult[] {
+  const groups = new Map<string, RunRecord[]>();
+  for (const r of runs) {
+    if (!isAgent(r) || !r.pr) continue;
+    const key = `${r.repo}#${r.pr.number}`;
+    groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const out: PrResult[] = [];
+  for (const list of groups.values()) {
+    const has = (o: string) => list.some((r) => r.outcome === o);
+    const outcome: PrOutcome | null = has('repaired') ? 'repaired' : has('pending') || has('running') ? 'open' : has('escalated') ? 'escalated' : has('failed') ? 'failed' : null;
+    if (outcome === null) continue;
+    out.push({ repo: list[0]!.repo, number: list[0]!.pr!.number, outcome, runs: list.length, merged: list.some((r) => r.pr?.state === 'merged') });
+  }
+  return out;
+}
 
 export interface Summary {
   repos: number;
@@ -65,6 +99,14 @@ export interface Summary {
   avgDurationSec: number | null;
   prsTouched: number;
   avgAttemptsPerPr: number | null;
+  /** Pull request level: how the pull requests ended, independent of how many tries it took. */
+  prs: number;
+  prsRepaired: number;
+  prsEscalated: number;
+  prsFailed: number;
+  prsOpen: number;
+  prsMerged: number;
+  prRepairRate: number | null;
 }
 
 const count = (runs: RunRecord[], outcome: string) => runs.filter((r) => r.outcome === outcome).length;
@@ -81,6 +123,9 @@ export function summarize(runs: RunRecord[], repoCount: number): Summary {
   const total = sum(known.map(costUsd));
   const usdRepaired = sum(known.filter((r) => r.outcome === 'repaired').map(costUsd));
   const withDuration = completed.filter((r) => r.durationSec !== null);
+  const prs = prResults(runs);
+  const prCount = (o: PrOutcome) => prs.filter((p) => p.outcome === o).length;
+  const prDecided = prCount('repaired') + prCount('escalated') + prCount('failed');
   const perPr = new Map<string, number>();
   for (const r of agent) if (r.pr) perPr.set(`${r.repo}#${r.pr.number}`, (perPr.get(`${r.repo}#${r.pr.number}`) ?? 0) + 1);
 
@@ -114,6 +159,13 @@ export function summarize(runs: RunRecord[], repoCount: number): Summary {
     avgDurationSec: withDuration.length ? sum(withDuration.map((r) => r.durationSec)) / withDuration.length : null,
     prsTouched: perPr.size,
     avgAttemptsPerPr: perPr.size ? sum([...perPr.values()]) / perPr.size : null,
+    prs: prs.length,
+    prsRepaired: prCount('repaired'),
+    prsEscalated: prCount('escalated'),
+    prsFailed: prCount('failed'),
+    prsOpen: prCount('open'),
+    prsMerged: prs.filter((p) => p.outcome === 'repaired' && p.merged).length,
+    prRepairRate: prDecided ? prCount('repaired') / prDecided : null,
   };
 }
 
@@ -189,9 +241,9 @@ export function byRepo(ds: Pick<Dataset, 'repositories'>, runs: RunRecord[], f: 
       const s = summarize(mine, 1);
       const agent = mine.filter(isAgent);
       const last = agent[0] ?? null;
-      const recent = agent.filter((r) => Date.parse(r.createdAt) > now - 7 * DAY && ['repaired', 'failed', 'escalated'].includes(r.outcome ?? ''));
-      const bad = recent.filter((r) => r.outcome !== 'repaired').length;
-      const health: Health = !agent.length ? 'idle' : (recent.length >= 3 && bad / recent.length > 0.5) || last?.outcome === 'failed' ? 'attention' : 'healthy';
+      // Attention: a failed run in the last 7 days that no later run on the same pull request repaired. Retries that ended in a repair are fine.
+      const unresolved = agent.filter((r) => r.outcome === 'failed' && Date.parse(r.createdAt) > now - 7 * DAY && !(r.pr && agent.some((o) => o.pr?.number === r.pr!.number && o.outcome === 'repaired' && Date.parse(o.createdAt) > Date.parse(r.createdAt))));
+      const health: Health = !agent.length ? 'idle' : unresolved.length ? 'attention' : 'healthy';
       const series = dailySeries(mine, Math.max(from, now - 29 * DAY), now);
       return { ...s, name: repo.name, stack: repo.stack, version: repo.version, status: repo.status, lastRun: last, health, daily: series.map((x) => x.repaired + x.failed + x.escalated) };
     });

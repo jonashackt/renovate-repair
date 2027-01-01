@@ -77,13 +77,16 @@ The rules (`dashboard/lib/classify.ts`, all covered by tests):
 4. A review comment without a push is an escalation. If both exist, the push decides.
 5. A run that succeeded without any output is a `noop`. Without telemetry (for example expired artifacts) it is `unknown`, because there is no evidence either way.
 6. The repair attempt is counted per pull request: the first agent run on a PR is attempt 1, the next one 2.
+7. **Runs are not the unit of success, pull requests are.** The agent often needs several tries on one pull request, and a failed try that a later run repaired is not a failure of the agent. Runs without a pull request link (workflow failures, no-ops) do not appear in the PR figures, only in the run figures.
 
 Metric definitions (also under "How the metrics are defined" on the site):
 
 | Metric | Definition |
 |---|---|
 | Agent runs | runs where the agent started (kind `agent` or still `running`) |
-| Success rate | repaired / (repaired + failed + escalated). No-op, pending, running and unknown are left out. |
+| Pull request repaired | A pull request that an agent run names is **repaired** if any of its runs repaired it, however many tries it took. `open` if a run is still pending or running, `escalated` if the agent only escalated, `failed` if nothing worked. |
+| PR repair rate | repaired PRs / (repaired + escalated + failed PRs). An escalation is a deliberate stop and not a failure, but a person had to finish the job, so it is not counted as repaired. This is the main rate and the ring of each repository. |
+| Run success rate | repaired / (repaired + failed + escalated) over agent runs. Every retry on one pull request counts, so it looks much worse (34 % against 79 % on the first real data). Shown as the second number. |
 | Cost | the tokens of a run times the Requesty **list price** of its model (`modelPricing` in the config). Where that is not possible, gh-aw's estimate. Not an invoice. |
 | Cost coverage | share of finished agent runs that carry a cost (list price or estimate). A missing cost is unknown, **never zero**. |
 | Cost per successful repair | all known spend, including failed and escalated runs, divided by repairs |
