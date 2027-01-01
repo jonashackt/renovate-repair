@@ -1,3 +1,7 @@
+<div align="center">
+
+<img src="docs/renovate-repair-claude-logo.png" alt="renovate-repair logo" width="150">
+
 # renovate-repair
 
 [![ci](https://github.com/jonashackt/renovate-repair/actions/workflows/ci.yml/badge.svg)](https://github.com/jonashackt/renovate-repair/actions/workflows/ci.yml)
@@ -9,6 +13,8 @@
 ![Node.js](https://img.shields.io/badge/Node.js%20%2F%20npm-supported-rgb(51%2C%20153%2C%2051)?logo=nodedotjs&logoColor=white)
 [![License](https://img.shields.io/github/license/jonashackt/renovate-repair?color=rgb(9%2C%20105%2C%20218))](LICENSE)
 [![dashboard](https://img.shields.io/badge/dashboard-live-rgb(9%2C%20105%2C%20218))](https://jonashackt.github.io/renovate-repair/)
+
+</div>
 
 Let an agent fix the Renovate pull requests that break your build, so Renovate can merge them on its own.
 

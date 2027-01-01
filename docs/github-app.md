@@ -42,7 +42,7 @@ Click on _Install App_ in the left menu of the App's settings, press `Install` n
 
 Either way a single run gets less than the installation. The shared file sets no `repositories` field, and without it the gh-aw docs say the minted token is limited to the repository the workflow runs in (only `repositories: ["*"]` opens it to everything).
 
-You can also upload my [AI generated logo](Blue-Badge-Claude-with-Paint-Roller.png) under `Display information` in the App's settings.
+You can also upload my [AI generated logo](renovate-repair-claude-logo.png) under `Display information` in the App's settings.
 
 ## 4. Store the private key
 
