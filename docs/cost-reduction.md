@@ -155,6 +155,20 @@ Our order of preference was B with A as fallback, built only after the real run 
 3. Recompile the consumer (`gh aw compile --approve`, new cache folder, pull request), re-run `ci` on a pull request that already carries an escalation, check with `gh aw audit`.
 4. Then decide between A and B for the limit above.
 
+## Step 5: a cheaper model as the default (tested 2027-01-01 in spring-boot-rest-clientcertificates-docker-compose)
+
+Model `tensorx/qwen4-35b-a3b` on Requesty, per million tokens input / output / cache read: 0.060 / 0.360 / 0.0030 USD, Sonnet `vertex/claude-sonnet-5-5@eu` 2.20 / 11.00 / 0.110 USD (30 to 37 times per token).
+
+| Run | Price block | Result | Calls | AIC |
+|---|---|---|---|---|
+| 53144166168 | yes, key `anthropic` | `max_cache_misses_exceeded` after 7 calls (6 without cache hit, limit 5) | 7 | 1.11 |
+| 53160411983 | yes, `max-turn-cache-misses: 20` | Spring Boot 4 migration pushed (13 files), CI then red on a Dockerfile still on Java 8 | 271 | 81.78 |
+| earlier run, no price block | no (median estimate) | counted with the median estimate of gh-aw | - | 598.66 |
+
+`ai_credits_pricing_source: operator` and `fallback_pricing_used: false` on all 271 calls of the second run. The median estimate was about 7 times too high for this model. Detection stays on Sonnet (25.67 AIC in the same run). Not yet measured: the same pull request with Sonnet. The per-token factor (30 to 37) is not the factor per run, because detection stays on Sonnet and is a fixed cost of about 25 AIC.
+
+What was needed besides the price: `max-turn-cache-misses: 20` (the router reuses the cache keys of the Qwen models only now and then, 5 misses in a row kill a run) and a lower cap (`max-ai-credits: 300`, a money limit now). All of it sits in `shared/renovate-repair.md`, a consumer only overrides it (`engine.model`, `max-ai-credits`).
+
 ## Next steps
 
 See the checklist in [rollout-plan.md](rollout-plan.md), phase D. Steps 2 to 5 are untouched. Each step gets its own section here when it is done, including what did not work.

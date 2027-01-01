@@ -83,7 +83,7 @@ What a repo needs (details are worked out in the plan):
    ```
 
    The lock file then changes only when someone runs `gh aw upgrade` (or `gh aw compile --approve --force-refresh-action-pins`), also for security updates of the actions.
-5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine:` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
+5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine.id` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
    ```yaml
    ---
    name: renovate-repair
@@ -104,7 +104,6 @@ What a repo needs (details are worked out in the plan):
      pull-requests: read
      actions: read
    timeout-minutes: 15
-   max-ai-credits: 600
    engine:
      id: claude
      model-catalog: false
@@ -133,6 +132,7 @@ What a repo needs (details are worked out in the plan):
 
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
+   The agent model is not set here: the import brings a cheap default (Qwen 4 35B-A3B through Requesty, with its price, a cost cap of 300 AIC and the detection pinned to Sonnet). If a repository needs more capability, add two lines to the thin workflow, they win over the import: `max-ai-credits: 600` next to `timeout-minutes`, and `model: claude-sonnet-5` inside `engine:`. Details and numbers in [docs/cost-reduction.md](docs/cost-reduction.md).
    If the CI installs a tool in its own step (for example `kong/setup-deck` or `actions/setup-go`), mirror that step as `pre-agent-steps:` in this file, add the tool to `tools.bash` and let the agent see it: the sandbox only has what is on the runner when the agent starts. Use pinned third-party actions or fixed commands, never a script from the repo (the step runs unsandboxed on the Renovate branch). Details in [docs/onboarding.md](docs/onboarding.md).
 
    `renovate-repair[bot]` belongs into `bots` as well: the build that follows the agent's own push is started by the bot, and without it in the list the workflow does not wake the agent again, so a second repair attempt can never happen (the attempt counter stops loops). The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.

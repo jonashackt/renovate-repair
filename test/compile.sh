@@ -60,6 +60,24 @@ check '/tmp/gh-aw/agent/ci-failure.log' \
 check 'migration policy of this repository is `majors`' \
                                     'migrations parameter of the thin workflow, substituted into the prompt'
 check 'timeout-minutes: 30'         'timeout-minutes of the thin workflow, kept in the agent job'
-check 'GH_AW_MAX_AI_CREDITS: "600"' 'max-ai-credits of the thin workflow'
+check 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' 'engine.model default in shared/renovate-repair.md'
+check '"cost":{"cache_read":"0.000000003","input":"0.00000006","output":"0.00000036"}' \
+                                    'models.providers price block in shared/renovate-repair.md'
+check 'GH_AW_MAX_AI_CREDITS: "300"' 'max-ai-credits default in shared/renovate-repair.md'
+check 'maxCacheMisses\\":20'        'max-turn-cache-misses in shared/renovate-repair.md'
+check 'ANTHROPIC_MODEL: claude-sonnet-5' 'threat-detection.model in shared/renovate-repair.md'
+
+# A consumer must be able to override the model and the cap with its own lines.
+rm -f "$dir"/override.md "$dir"/override.lock.yml
+sed -e 's/^  model-catalog: false/  model-catalog: false\n  model: claude-sonnet-5/' \
+    -e 's/^timeout-minutes: 30/timeout-minutes: 30\nmax-ai-credits: 600/' \
+    "$dir/renovate-repair.md" > "$dir/override.md"
+gh aw compile --dir "$dir" --approve
+lock="$dir/override.lock.yml"
+check 'GH_AW_MAX_AI_CREDITS: "600"' 'max-ai-credits of the thin workflow wins over the import'
+if grep -q 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' "$lock"; then
+  echo "engine.model of the thin workflow did not override the import" >&2; exit 1
+fi
+rm -f "$dir"/override.md "$dir"/override.lock.yml
 
 echo "compile check ok"
