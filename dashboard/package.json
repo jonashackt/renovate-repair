@@ -22,7 +22,7 @@
     "astro": "^7.5.8",
     "echarts": "^6.1.0",
     "tailwindcss": "^4.3.5",
-    "typescript": "^6.0.3"
+    "typescript": "^7.0.0"
   },
   "devDependencies": {
     "@types/node": "^24.19.5"
