@@ -17,11 +17,6 @@ permissions:
   pull-requests: read
   actions: read
 timeout-minutes: 30
-engine:
-  id: claude
-  model-catalog: false
-  env:
-    ANTHROPIC_BASE_URL: https://router.eu.requesty.ai
 network:
   allowed:
     - node

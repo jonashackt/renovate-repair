@@ -84,7 +84,7 @@ What a repo needs (details are worked out in the plan):
    ```
 
    The lock file then changes only when someone runs `gh aw upgrade` (or `gh aw compile --approve --force-refresh-action-pins`), also for security updates of the actions.
-5. **A thin workflow** in the repo. `on:`, `permissions:`, `timeout-minutes`, `engine.id` and `skills:` can't be imported. The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. The `engine` block is the Requesty setup from the tutorial; with a plain Anthropic key drop `env` and `model-catalog`:
+5. **A thin workflow** in the repo. `on:`, `if:`, `permissions:`, `concurrency:`, `timeout-minutes` and `skills:` can't be imported (gh-aw rejects imported permissions and silently drops the others). The ecosystem for the build (`network.allowed`) and the commands it needs (`tools.bash`) are listed here too, they are merged with the shared ones, so they stay here. There is no `engine:` block: the import brings Claude Code against the Requesty router, and a thin workflow with its own `engine.id` fails to compile (`multiple engine fields found`). With a plain Anthropic key instead of Requesty this setup does not fit, override `ANTHROPIC_BASE_URL` and the model in the thin workflow:
    ```yaml
    ---
    name: renovate-repair
@@ -105,11 +105,6 @@ What a repo needs (details are worked out in the plan):
      pull-requests: read
      actions: read
    timeout-minutes: 15
-   engine:
-     id: claude
-     model-catalog: false
-     env:
-       ANTHROPIC_BASE_URL: https://router.eu.requesty.ai
    network:
      allowed:
        - node
@@ -118,9 +113,9 @@ What a repo needs (details are worked out in the plan):
        - "npm:*"
        - "node:*"
    skills:
-     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v0.1
+     - jonashackt/renovate-repair/skills/dependency-upgrade-repair@v0.2
    imports:
-     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v0.1
+     - uses: jonashackt/renovate-repair/shared/renovate-repair.md@v0.2
        with:
          stack: npm
          migrations: never   # or majors, see "How hands-off should it be" below
@@ -133,7 +128,7 @@ What a repo needs (details are worked out in the plan):
 
    Repair the failing Renovate pull request as described in the imported instructions.
    ```
-   The agent model is not set here: the import brings a cheap default (Qwen 4 35B-A3B through Requesty, with its price, a cost cap of 300 AIC and the detection pinned to Sonnet). If a repository needs more capability, add two lines to the thin workflow, they win over the import: `max-ai-credits: 600` next to `timeout-minutes`, and `model: claude-sonnet-5` inside `engine:`. Details and numbers in [docs/cost-reduction.md](docs/cost-reduction.md).
+   The agent model is not set here: the import brings a cheap default (Qwen 4 35B-A3B through Requesty, with its price, a cost cap of 300 AIC and the detection pinned to Sonnet). If a repository needs more capability, add two lines to the thin workflow, they win over the import: `max-ai-credits: 600` next to `timeout-minutes`, and an `engine:` block with only `model: claude-sonnet-5` (never `id:`). Details and numbers in [docs/cost-reduction.md](docs/cost-reduction.md).
    If the CI installs a tool in its own step (for example `kong/setup-deck` or `actions/setup-go`), mirror that step as `pre-agent-steps:` in this file, add the tool to `tools.bash` and let the agent see it: the sandbox only has what is on the runner when the agent starts. Use pinned third-party actions or fixed commands, never a script from the repo (the step runs unsandboxed on the Renovate branch). Details in [docs/onboarding.md](docs/onboarding.md).
 
    `renovate-repair[bot]` belongs into `bots` as well: the build that follows the agent's own push is started by the bot, and without it in the list the workflow does not wake the agent again, so a second repair attempt can never happen (the attempt counter stops loops). The body is required (the compiler rejects a workflow without markdown content), the real prompt comes from the import. Then `gh aw compile --approve`. gh-aw asks for the approval because the workflow uses new secrets. Commit the lock file, `.gitattributes` and `.github/aw/actions-lock.json` plus `.github/aw/imports/`, and add `**/.github/aw/logs/` to the repo's `.gitignore`: `gh aw audit` and `gh aw logs` download there by default, relative to the current directory.
@@ -253,9 +248,9 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 
 ## Keeping a repo up to date
 
-A repo runs the version that was last compiled, not the tag's current content. The references point at the moving alias of a release line (`@v0.1`), the fixed tags (`v0.1.0`, `v0.1.1`, ...) are the [releases](https://github.com/jonashackt/renovate-repair/releases). When a new release moves the alias, a consumer only sees it after `gh aw compile --approve --force-refresh-action-pins` (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`, and the old cache folder has to be deleted.
+A repo runs the version that was last compiled, not the tag's current content. The references point at the moving alias of a release line (`@v0.2`), the fixed tags (`v0.2.0`, `v0.2.1`, ...) are the [releases](https://github.com/jonashackt/renovate-repair/releases). When a new release moves the alias, a consumer only sees it after `gh aw compile --approve --force-refresh-action-pins` (without the flag the pin of the remote skill in `.github/aw/actions-lock.json` stays on the old commit): it updates the lock file and the import cache `.github/aw/imports/jonashackt/renovate-repair/<commit-sha>/`, and the old cache folder has to be deleted.
 
-A weekly workflow does this in each consumer: copy [`update-renovate-repair.yml`](https://github.com/jonashackt/microservice-ui-nuxt-js/blob/main/.github/workflows/update-renovate-repair.yml) (the one in `microservice-ui-nuxt-js`), it opens a pull request with the new pins. It needs the `renovate-repair` App with the `Workflows: Read and write` permission, because `GITHUB_TOKEN` may not write under `.github/workflows/` and its pull requests start no `ci` run. A new minor (`v0.2`) is never pulled in by it, changing the reference is a decision of the owner.
+A weekly workflow does this in each consumer: copy [`update-renovate-repair.yml`](https://github.com/jonashackt/microservice-ui-nuxt-js/blob/main/.github/workflows/update-renovate-repair.yml) (the one in `microservice-ui-nuxt-js`), it opens a pull request with the new pins. It needs the `renovate-repair` App with the `Workflows: Read and write` permission, because `GITHUB_TOKEN` may not write under `.github/workflows/` and its pull requests start no `ci` run. A new minor (`v0.2`) is never pulled in by it, changing the reference is a decision of the owner. **Release lines:** a minor line (`v0.2`, `v0.3`, ...) must keep every thin workflow of the previous release compiling: new inputs are optional with a default, nothing moves between the thin workflow and the import. `test/compile.sh` compiles a frozen thin workflow (`test/consumer-prev`) against the current `shared/` and fails otherwise. A change that needs the thin workflow to change is not a minor: it needs a new line and a one-time edit in every consumer. `v0.2.2` did that once, while `v0.2` had a single consumer (the `engine` block moved into the import).
 
 ## What to expect
 

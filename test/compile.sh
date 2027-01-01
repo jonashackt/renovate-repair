@@ -12,8 +12,8 @@
 #      the substituted parameters. A compile that succeeds but silently drops one
 #      of these is the failure this script is meant to catch.
 #
-# What it does not cover: remote resolution (owner/repo/path@v0.1). The fixture uses
-# local imports, so check @v0.1 in a real consumer after tagging.
+# What it does not cover: remote resolution (owner/repo/path@v0.2). The fixture uses
+# local imports, so check @v0.2 in a real consumer after tagging.
 #
 # Usage (needs the gh CLI with the gh-aw extension: gh extension install github/gh-aw):
 #   test/compile.sh
@@ -61,6 +61,9 @@ check 'migration policy of this repository is `majors`' \
                                     'migrations parameter of the thin workflow, substituted into the prompt'
 check 'timeout-minutes: 30'         'timeout-minutes of the thin workflow, kept in the agent job'
 check 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' 'engine.model default in shared/renovate-repair.md'
+check 'ANTHROPIC_BASE_URL: https://router.eu.requesty.ai' 'engine.env in shared/renovate-repair.md, the thin workflow has no engine block'
+check 'npm install -g @anthropic-ai/claude-code' 'engine.id claude in shared/renovate-repair.md'
+check 'GH_AW_MODEL_CATALOG: false' 'engine.model-catalog in shared/renovate-repair.md'
 check '"cost":{"cache_read":"0.000000003","input":"0.00000006","output":"0.00000036"}' \
                                     'models.providers price block in shared/renovate-repair.md'
 check 'GH_AW_MAX_AI_CREDITS: "300"' 'max-ai-credits default in shared/renovate-repair.md'
@@ -69,8 +72,7 @@ check 'ANTHROPIC_MODEL: claude-sonnet-5' 'threat-detection.model in shared/renov
 
 # A consumer must be able to override the model and the cap with its own lines.
 rm -f "$dir"/override.md "$dir"/override.lock.yml
-sed -e 's/^  model-catalog: false/  model-catalog: false\n  model: claude-sonnet-5/' \
-    -e 's/^timeout-minutes: 30/timeout-minutes: 30\nmax-ai-credits: 600/' \
+sed -e 's/^timeout-minutes: 30/timeout-minutes: 30\nmax-ai-credits: 600\nengine:\n  model: claude-sonnet-5/' \
     "$dir/renovate-repair.md" > "$dir/override.md"
 gh aw compile --dir "$dir" --approve
 lock="$dir/override.lock.yml"
@@ -79,5 +81,20 @@ if grep -q 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' "$lock"; then
   echo "engine.model of the thin workflow did not override the import" >&2; exit 1
 fi
 rm -f "$dir"/override.md "$dir"/override.lock.yml
+
+# Compatibility of the line: a thin workflow of the previous release line (frozen in
+# test/consumer-prev, the thin workflow of v0.2.2) must still compile against the current
+# shared file and keep what it sets itself. If this fails, the change is not minor-safe:
+# it needs a new major or the new input needs a default. Renovate rolls minor lines out
+# without touching the consumer, see docs/onboarding.md.
+prev=test/consumer-prev
+lock="$prev/renovate-repair.lock.yml"
+rm -rf "$prev/shared" "$prev/skills" "$prev"/*.lock.yml
+cp -r shared skills "$prev/"
+gh aw compile --dir "$prev" --approve
+check 'Bash(npm:\*)'                'tools.bash of the frozen thin workflow'
+check 'a Nuxt application'          'app_description of the frozen thin workflow'
+check 'GH_AW_MAX_AI_CREDITS: "300"' 'max-ai-credits default of the import, the frozen thin workflow sets none'
+check 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' 'the import sets the model for a thin workflow that names none'
 
 echo "compile check ok"

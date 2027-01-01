@@ -2,6 +2,9 @@
 test/consumer-npm/shared/
 test/consumer-npm/skills/
 test/consumer-npm/*.lock.yml
+test/consumer-prev/shared/
+test/consumer-prev/skills/
+test/consumer-prev/*.lock.yml
 .gitattributes
 
 # gh aw audit and gh aw logs download here by default
