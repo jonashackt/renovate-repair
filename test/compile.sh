@@ -67,6 +67,7 @@ check 'GH_AW_MODEL_CATALOG: false' 'engine.model-catalog in shared/renovate-repa
 check '"cost":{"cache_read":"0.000000003","input":"0.00000006","output":"0.00000036"}' \
                                     'models.providers price block in shared/renovate-repair.md'
 check 'GH_AW_MAX_AI_CREDITS: "300"' 'max-ai-credits default in shared/renovate-repair.md'
+check '"cost":{"cache_read":"0.00000022","cache_write":"0.00000275","input":"0.0000022","output":"0.000011"}' 'price of the detection model in shared/renovate-repair.md'
 check 'maxCacheMisses\\":20'        'max-turn-cache-misses in shared/renovate-repair.md'
 check 'ANTHROPIC_MODEL: claude-sonnet-5' 'threat-detection.model in shared/renovate-repair.md'
 

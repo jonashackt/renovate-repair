@@ -189,10 +189,10 @@ Package rules override the top-level setting.
 A badge for the README of a repo that runs `renovate-repair`. Replace `<owner>/<repo>` and the branch (`main`) with yours:
 
 ```markdown
-[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.1%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
+[![renovate-repair](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2F<owner>%2F<repo>%2Fmain%2F.github%2Faw%2Factions-lock.json&query=%24.entries%5B%27jonashackt%2Frenovate-repair%2Fskills%2Fdependency-upgrade-repair%40v0.2%27%5D.version&label=renovate-repair&color=rgb(9%2C%20105%2C%20218))](https://github.com/jonashackt/renovate-repair)
 ```
 
-It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v0.1`). The key in the query contains the tag: a repo that moves to `v0.2` has to change it, otherwise the badge says "no result" (shields cannot filter by the repository field, a wildcard would also show the gh-aw version).
+It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows something when the repo really has the skill, and it shows the tag (`v0.2`). The key in the query contains the tag: a repo that moves to a newer line has to change it, otherwise the badge says "no result" (shields cannot filter by the repository field, a wildcard would also show the gh-aw version).
 
 ## What it costs
 

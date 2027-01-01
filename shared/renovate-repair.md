@@ -43,6 +43,19 @@ models:
             input: "0.00000006"
             output: "0.00000036"
             cache_read: "0.000000003"
+        # The detection job runs claude-sonnet-5, Requesty answers as vertex/claude-sonnet-5@eu and the proxy records that name. Both keys carry the same price so the lookup matches either. Requesty lists no cache-write price for Sonnet, 2.75 USD per million is an assumption (1.25 x input). It matters: a detection call writes about 50k cache tokens. List price per million tokens input / output / cache read: 2.20 / 11.00 / 0.22 USD, checked 2027-01-01 (same values as dashboard/config/monitor.json).
+        claude-sonnet-5:
+          cost:
+            input: "0.0000022"
+            output: "0.000011"
+            cache_read: "0.00000022"
+            cache_write: "0.00000275"
+        vertex/claude-sonnet-5@eu:
+          cost:
+            input: "0.0000022"
+            output: "0.000011"
+            cache_read: "0.00000022"
+            cache_write: "0.00000275"
 
 # With the price above the cap is a money limit: 1 AIC = 1 cent. Observed Qwen runs: 28 AIC (small fix), 82 AIC (Spring Boot 4 migration, 271 calls). 300 is about 3.5 times the largest of them and still stops a run that goes astray. The Sonnet runs seen so far were 116 to 285 AIC, so a consumer that switches to Sonnet raises this to 600.
 max-ai-credits: 300
