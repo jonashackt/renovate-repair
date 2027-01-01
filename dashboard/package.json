@@ -14,7 +14,7 @@
     "collect": "node scripts/collect-runs.ts",
     "aggregate": "node scripts/aggregate-metrics.ts",
     "data": "npm run discover && npm run collect && npm run aggregate",
-    "test": "node --test test/"
+    "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
     "@astrojs/check": "^0.9.12",
