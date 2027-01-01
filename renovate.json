@@ -19,6 +19,32 @@
   ],
   "packageRules": [
     {
+      "description": "The dashboard has its own tests and a build, and the verify job of monitor.yml runs on every Renovate branch. So patch and minor updates of its dependencies and the Node version merge by themselves once that check is green. Majors of other dependencies stay manual.",
+      "matchFileNames": [
+        "dashboard/**"
+      ],
+      "matchUpdateTypes": [
+        "patch",
+        "minor",
+        "pin",
+        "digest"
+      ],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
+      "description": "Node.js is tested by the same verify job, so the Node major (.node-version, @types/node) merges by itself as well.",
+      "matchFileNames": [
+        "dashboard/**"
+      ],
+      "matchDepNames": [
+        "node",
+        "@types/node"
+      ],
+      "automerge": true,
+      "automergeType": "pr"
+    },
+    {
       "description": "shared/ and skills/ reach every consumer through the release alias. A change there is read by a person, whatever the default of the preset is.",
       "matchFileNames": [
         "shared/**",
