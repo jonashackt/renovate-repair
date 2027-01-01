@@ -1,0 +1,59 @@
+@import "tailwindcss";
+
+/* Theme tokens. The page is dark and fancy by default, [data-theme='light'] switches to a sober light look. */
+:root,
+[data-theme='dark'] {
+  --bg: #080b1a; --text: #cbd5e1; --ink: #ffffff; --muted: #94a3b8; --faint: #64748b;
+  --card: rgba(255,255,255,0.04); --card-solid: #10142b; --line: rgba(255,255,255,0.10); --line-soft: rgba(255,255,255,0.05);
+  --track: rgba(255,255,255,0.10); --hover: rgba(255,255,255,0.03); --seg: rgba(255,255,255,0.04);
+  --good: #6ee7b7; --bad: #fda4af; --warn: #fde68a; --accent: #a5f3fc; --eyebrow: #a5b4fc; --link: #a5b4fc; --link-h: #c7d2fe;
+  --ok-bg: rgba(52,211,153,0.15); --bad-bg: rgba(251,113,133,0.15); --warn-bg: rgba(252,211,77,0.15); --run-bg: rgba(56,189,248,0.15); --run-ink: #38bdf8;
+  --sel-bg: rgba(99,102,241,0.25); --sel-ink: #e0e7ff; --sel-line: rgba(129,140,248,0.55); --sel-chip: rgba(129,140,248,0.15);
+  --amber-bg: rgba(252,211,77,0.10); --amber-line: rgba(252,211,77,0.30); --amber-ink: #fef3c7;
+  --grad: linear-gradient(90deg, #a5b4fc, #a5f3fc, #f0abfc);
+  --hero-bg: linear-gradient(135deg, rgba(79,70,229,0.42), rgba(49,46,129,0.30) 55%, rgba(162,28,175,0.20)); --hero-line: rgba(165,180,252,0.22);
+  --hero-glow: 0 0 28px rgba(129,140,248,0.55);
+  --glow: 1; --blur: blur(12px);
+}
+
+[data-theme='light'] {
+  --bg: #f5f6f8; --text: #334155; --ink: #0f172a; --muted: #64748b; --faint: #94a3b8;
+  --card: #ffffff; --card-solid: #ffffff; --line: #e2e8f0; --line-soft: #f1f5f9;
+  --track: #e2e8f0; --hover: #f8fafc; --seg: #e9edf3;
+  --good: #047857; --bad: #be123c; --warn: #b45309; --accent: #0e7490; --eyebrow: #4f46e5; --link: #4f46e5; --link-h: #3730a3;
+  --ok-bg: #ecfdf5; --bad-bg: #fff1f2; --warn-bg: #fffbeb; --run-bg: #eff6ff; --run-ink: #1d4ed8;
+  --sel-bg: #ffffff; --sel-ink: #312e81; --sel-line: #6366f1; --sel-chip: #eef2ff;
+  --amber-bg: #fffbeb; --amber-line: #fde68a; --amber-ink: #78350f;
+  --grad: linear-gradient(90deg, #4f46e5, #4f46e5);
+  --hero-bg: #0f172a; --hero-line: #0f172a; --hero-glow: none;
+  --glow: 0; --blur: none;
+}
+
+.t-page { background: var(--bg); color: var(--text); transition: background-color .25s; }
+.t-glow { opacity: var(--glow); background: radial-gradient(55% 40% at 10% 0%, rgba(99,102,241,.30), transparent), radial-gradient(40% 35% at 95% 8%, rgba(34,211,238,.14), transparent), radial-gradient(45% 40% at 55% 100%, rgba(217,70,239,.10), transparent); }
+.t-card { background: var(--card); border: 1px solid var(--line); backdrop-filter: var(--blur); }
+.t-ink { color: var(--ink); } .t-txt { color: var(--text); } .t-mut { color: var(--muted); } .t-faint { color: var(--faint); }
+.t-good { color: var(--good); } .t-bad { color: var(--bad); } .t-warn { color: var(--warn); } .t-accent { color: var(--accent); }
+.t-eyebrow { color: var(--eyebrow); }
+.t-link { color: var(--link); } .t-link:hover { color: var(--link-h); }
+.t-hover-link:hover { color: var(--link-h); }
+.t-line-b { border-color: var(--line); }
+.t-divide > * + * { border-top: 1px solid var(--line-soft); }
+.t-row:hover { background: var(--hover); }
+.t-track { background: var(--track); }
+.t-grad { background: var(--grad); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.t-amber { background: var(--amber-bg); border: 1px solid var(--amber-line); color: var(--amber-ink); }
+.t-hero { background: var(--hero-bg); border: 1px solid var(--hero-line); }
+.t-hero-num { text-shadow: var(--hero-glow); }
+.t-seg { background: var(--seg); border: 1px solid var(--line); }
+.t-seg-btn { color: var(--muted); }
+.t-seg-btn:hover { color: var(--ink); }
+.t-seg-btn[aria-pressed='true'] { background: var(--sel-bg); color: var(--sel-ink); box-shadow: inset 0 0 0 1px var(--sel-line); }
+.t-repo { box-shadow: 0 0 36px -20px var(--g); transition: border-color .2s; }
+[data-theme='light'] .t-repo { box-shadow: 0 1px 2px rgba(15,23,42,.05); }
+.t-repo:hover { border-color: var(--muted); }
+.t-badge-ok { background: var(--ok-bg); color: var(--good); }
+.t-badge-bad { background: var(--bad-bg); color: var(--bad); }
+.t-badge-warn { background: var(--warn-bg); color: var(--warn); }
+.t-badge-run { background: var(--run-bg); color: var(--run-ink); }
+.t-badge-neutral { background: var(--track); color: var(--muted); }

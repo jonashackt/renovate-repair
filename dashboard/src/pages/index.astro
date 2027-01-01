@@ -1,0 +1,341 @@
+---
+import Base from '../layouts/Base.astro';
+import Filters from '../components/Filters.astro';
+import { dataset, hasData } from '../lib/load.ts';
+import { fmtDateTime } from '../../lib/format.ts';
+
+const repos = dataset.repositories.map((r) => r.name);
+const generated = hasData ? fmtDateTime(Date.parse(dataset.now)) : null;
+---
+
+<Base title="Renovate Repair Dashboard">
+  <script is:inline>
+    // Set the theme before the first paint. Default is the dark look.
+    document.documentElement.dataset.theme = localStorage.getItem('rr-theme') === 'light' ? 'light' : 'dark';
+  </script>
+
+  <div class="t-glow pointer-events-none fixed inset-0 transition-opacity duration-300"></div>
+
+  <main class="relative mx-auto max-w-[1280px] px-4 pb-20 pt-8 sm:px-8">
+    <header class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <p class="t-eyebrow text-xs font-semibold uppercase tracking-[0.2em]">Renovate Repair</p>
+        <h1 class="t-ink mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">Agent <span class="t-grad">Dashboard</span></h1>
+        <p class="t-mut mt-1 text-sm">What the repair agents do, what it costs, and where they need help.</p>
+      </div>
+      <div class="flex flex-col items-end gap-3">
+        <div class="t-seg inline-flex rounded-xl p-0.5" role="group" aria-label="Theme">
+          <button type="button" data-theme-btn="dark" class="t-seg-btn rounded-[10px] px-3.5 py-1.5 text-sm transition">Dark</button>
+          <button type="button" data-theme-btn="light" class="t-seg-btn rounded-[10px] px-3.5 py-1.5 text-sm transition">Light</button>
+        </div>
+        {generated && <p class="t-faint text-xs">Data as of {generated}, from gh-aw telemetry</p>}
+      </div>
+    </header>
+
+    {!hasData && (
+      <section class="t-card mt-8 rounded-2xl p-8 text-center">
+        <h2 class="t-ink text-lg font-semibold">No data yet</h2>
+        <p class="t-mut mx-auto mt-2 max-w-xl text-sm">Collect the run history of the registered repositories, then build the site again:</p>
+        <pre class="t-txt mx-auto mt-4 inline-block rounded-lg px-4 py-3 text-left text-sm" style="background:var(--track)">npm run data</pre>
+        <p class="t-faint mt-4 text-xs">See docs/monitoring.md in the repository.</p>
+      </section>
+    )}
+
+    {hasData && (
+      <>
+        <div id="notice" class="mt-5 hidden"></div>
+        <div class="mt-6"><Filters repos={repos} /></div>
+
+        <section class="mt-6 grid gap-4 lg:grid-cols-12" aria-label="Cost figures">
+          <div class="t-hero relative overflow-hidden rounded-3xl p-6 text-white lg:col-span-5">
+            <p class="text-xs font-medium uppercase tracking-[0.16em] text-indigo-200/80">Cost in range</p>
+            <p id="hero-cost" class="t-hero-num mt-2 text-6xl font-semibold tracking-tight tabular-nums"></p>
+            <p id="hero-sub" class="mt-2 text-sm text-indigo-100/70"></p>
+            <div id="chart-hero" class="-mx-2 mt-3 h-[120px]"></div>
+            <div class="mt-3 h-2 overflow-hidden rounded-full bg-white/10"><div id="hero-split" class="h-full rounded-full bg-gradient-to-r from-[#3987e5] to-cyan-300"></div></div>
+            <p class="mt-2 flex justify-between text-xs text-indigo-100/70"><span>Spent on successful repairs</span><span id="hero-split-label"></span></p>
+            <p id="hero-note" class="mt-3 text-[11px] text-indigo-100/50"></p>
+          </div>
+          <div id="kpis" class="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:col-span-7"></div>
+        </section>
+
+        <section class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div class="t-card rounded-2xl p-5">
+            <h2 class="t-ink font-semibold">Cumulative cost</h2>
+            <p class="t-faint text-xs">USD over the selected range</p>
+            <div id="chart-cum" class="mt-3 h-[280px]"></div>
+          </div>
+          <div class="t-card rounded-2xl p-5">
+            <h2 class="t-ink font-semibold">Daily cost: successful vs. unsuccessful</h2>
+            <p class="t-faint text-xs">Unsuccessful means every run that did not end in a repair</p>
+            <div id="chart-daily" class="mt-3 h-[280px]"></div>
+          </div>
+        </section>
+
+        <section class="mt-4 grid gap-4 lg:grid-cols-2">
+          <div class="t-card rounded-2xl p-5">
+            <h2 class="t-ink font-semibold">Cost per successful repair, 7-day rolling</h2>
+            <p class="t-faint text-xs">All spend in the window divided by repairs in the window</p>
+            <div id="chart-eff" class="mt-3 h-[260px]"></div>
+          </div>
+          <div class="t-card rounded-2xl p-5">
+            <h2 class="t-ink font-semibold">Input tokens per day</h2>
+            <p class="t-faint text-xs" id="tokens-sub"></p>
+            <div id="chart-tokens" class="mt-3 h-[260px]"></div>
+          </div>
+        </section>
+
+        <section class="mt-4 grid gap-4 lg:grid-cols-5">
+          <div class="t-card rounded-2xl p-5 lg:col-span-3">
+            <h2 class="t-ink font-semibold">Cost per repository</h2>
+            <div id="chart-repo" class="mt-3 h-[300px]"></div>
+          </div>
+          <div class="t-card rounded-2xl p-5 lg:col-span-2">
+            <h2 class="t-ink font-semibold">Cost per model</h2>
+            <div id="models" class="mt-4 space-y-5"></div>
+          </div>
+        </section>
+
+        <section class="mt-10">
+          <h2 class="t-ink text-xl font-semibold">Repositories</h2>
+          <p class="t-faint text-sm">The ring shows the repair success rate, the numbers below the spend.</p>
+          <div id="repos" class="mt-4 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"></div>
+        </section>
+
+        <section class="t-card mt-6 overflow-hidden rounded-2xl">
+          <h2 class="t-ink t-line-b border-b px-5 py-4 font-semibold">Recent agent executions</h2>
+          <div class="overflow-x-auto">
+            <table class="w-full min-w-[980px] text-left text-sm">
+              <thead class="t-faint text-xs">
+                <tr>
+                  <th class="px-5 py-2.5 font-medium">Started (UTC)</th><th class="px-3 font-medium">Repository</th><th class="px-3 font-medium">Outcome</th>
+                  <th class="px-3 font-medium">Pull request</th><th class="px-3 font-medium">Model</th><th class="px-3 text-right font-medium">Tokens in / out</th>
+                  <th class="px-3 text-right font-medium">Cost</th><th class="px-5 text-right font-medium">Run</th>
+                </tr>
+              </thead>
+              <tbody id="runs" class="t-divide"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="t-card mt-6 rounded-2xl p-5" aria-label="About these numbers">
+          <h2 class="t-ink font-semibold">About these numbers</h2>
+          <div id="quality" class="t-mut mt-3 space-y-1.5 text-sm"></div>
+          <details class="mt-4">
+            <summary class="t-link cursor-pointer text-sm">How the metrics are defined</summary>
+            <dl class="t-mut mt-3 grid gap-x-8 gap-y-3 text-sm sm:grid-cols-2">
+              <div><dt class="t-ink font-medium">Agent run</dt><dd>A run where the agent actually started. Skipped runs (green build) and cancelled runs are workflow runs, not agent runs.</dd></div>
+              <div><dt class="t-ink font-medium">Repaired</dt><dd>A fix was pushed and the CI run on that commit is green. A successful workflow run alone is not a repair.</dd></div>
+              <div><dt class="t-ink font-medium">Merged</dt><dd>The pull request of a repair was merged. Tracked separately, a repair can wait for a human to merge.</dd></div>
+              <div><dt class="t-ink font-medium">Failed</dt><dd>No working fix: the CI stayed red after the push, or the run itself failed or timed out.</dd></div>
+              <div><dt class="t-ink font-medium">Escalated</dt><dd>The agent stopped on purpose and left a review comment for a human.</dd></div>
+              <div><dt class="t-ink font-medium">No-op, open, unknown</dt><dd>No-op: finished without a push or a comment. Open: fix pushed, CI result not known yet. Unknown: no gh-aw telemetry, so no evidence.</dd></div>
+              <div><dt class="t-ink font-medium">Success rate</dt><dd>Repaired divided by repaired, failed and escalated runs. No-op, open and unknown runs are left out.</dd></div>
+              <div><dt class="t-ink font-medium">Input tokens</dt><dd>Everything sent to the model, including cache reads and writes. With prompt caching that is most of it.</dd></div>
+              <div><dt class="t-ink font-medium">Cost</dt><dd>Tokens of a run (input, output, cache read, cache write) times the Requesty list price of its model. Where that is not possible, gh-aw's estimate. Unknown stays unknown.</dd></div>
+              <div><dt class="t-ink font-medium">Cost per repair</dt><dd>All known spend, including failed and escalated runs, divided by repairs.</dd></div>
+            </dl>
+          </details>
+        </section>
+      </>
+    )}
+  </main>
+</Base>
+
+<script>
+  import { mountDashboard } from '../lib/store.ts';
+  import { attemptOnPr, byModel, byRepo, DAY, dailySeries, inputTotal } from '../../lib/aggregate.ts';
+  import { costBasisOf, costUsd, estimatedUsd } from '../../lib/cost.ts';
+  import { dataset, hasData } from '../lib/load.ts';
+  import { DARK, LIGHT, OUTCOME_LABEL, axisStyle, makeChart, tooltipStyle } from '../lib/charts.ts';
+  import { ring } from '../lib/widgets.ts';
+  import { esc, fmtDateTime, fmtInt, fmtPct, fmtTokens, fmtUsd, modelLabel, shortRepo } from '../../lib/format.ts';
+  import type { Outcome } from '../../lib/types.ts';
+
+  const $ = (id: string) => document.getElementById(id)!;
+  const isLight = () => document.documentElement.dataset.theme === 'light';
+
+  if (hasData) {
+    const ds = dataset;
+    const attempts = attemptOnPr(ds.runs);
+    const hero = makeChart($('chart-hero'));
+    const cum = makeChart($('chart-cum'));
+    const daily = makeChart($('chart-daily'));
+    const eff = makeChart($('chart-eff'));
+    const tokens = makeChart($('chart-tokens'));
+    const repoChart = makeChart($('chart-repo'));
+
+    // Series colors per theme: dataviz palette slots, validated separately for each surface.
+    const colors = () => (isLight()
+      ? { blue: '#2a78d6', orange: '#eb6834', violet: '#4a3aa7', line2: '#2a78d6' }
+      : { blue: '#3987e5', orange: '#d95926', violet: '#9085e9', line2: '#67e8f9' });
+    const health = () => (isLight()
+      ? { healthy: '#0f9d6b', attention: '#d33b3b', idle: '#94a3b8' }
+      : { healthy: '#34d399', attention: '#f87171', idle: '#64748b' });
+    const grad = (c: string, a: number) => ({ type: 'linear', x: 0, y: 0, x2: 0, y2: 1, colorStops: [{ offset: 0, color: c + Math.round(a * 255).toString(16).padStart(2, '0') }, { offset: 1, color: c + '00' }] });
+    const badge: Record<Outcome, string> = { repaired: 't-badge-ok', failed: 't-badge-bad', escalated: 't-badge-warn', running: 't-badge-run', pending: 't-badge-run', noop: 't-badge-neutral', unknown: 't-badge-neutral' };
+    const ghUrl = (repo: string, path: string) => `https://github.com/${repo}${path}`;
+
+    const dash = mountDashboard(ds, ({ filter, agent, runs, summary: s, now }) => {
+      const T = isLight() ? LIGHT : DARK;
+      const C = colors();
+      const ax = axisStyle(T);
+      const oldest = runs.length ? Math.min(...runs.map((r) => Date.parse(r.createdAt))) : now - 29 * DAY;
+      const from = filter.days === null ? oldest : now - (filter.days - 1) * DAY;
+      const days = dailySeries(runs, from, now);
+      const dateAxis = { type: 'category' as const, data: days.map((d) => d.date.slice(5)), ...ax, axisLabel: { color: T.muted, fontSize: 11, hideOverlap: true } };
+      const moneyAxis = { type: 'value' as const, ...ax, axisLabel: { color: T.muted, fontSize: 11, formatter: (v: number) => `$${v}` } };
+      const MODEL_COLOR = [C.blue, C.violet, C.orange];
+      const tip = { ...tooltipStyle(T), trigger: 'axis' as const, valueFormatter: (v: number) => fmtUsd(v) };
+
+      // Notice: collection problems or an empty selection
+      const problems = ds.repositories.filter((r) => filter.repos.has(r.name) && r.status !== 'ok' && r.status !== 'pending');
+      const notice = $('notice');
+      notice.className = problems.length ? 't-amber mt-5 rounded-xl px-4 py-3 text-sm' : 'hidden';
+      notice.textContent = problems.length ? `The last collection was incomplete for ${problems.map((r) => shortRepo(r.name)).join(', ')}. Numbers for these repositories can be outdated.` : '';
+
+      $('hero-cost').textContent = fmtUsd(s.usd);
+      $('hero-sub').textContent = `${fmtInt(s.agentRuns)} agent runs, cost known for ${fmtPct(s.costCoverage)} of them`;
+      $('hero-note').textContent = `At Requesty list prices from the token counts, not an invoice. gh-aw's own estimate for the same runs: ${fmtUsd(s.usdGhAw)}.${s.estimated ? ` ${fmtInt(s.estimated)} runs without a list price use that estimate.` : ''}`;
+      const share = s.usd ? s.usdRepaired / s.usd : 0;
+      $('hero-split').style.width = `${share * 100}%`;
+      $('hero-split-label').textContent = `${fmtUsd(s.usdRepaired)} (${fmtPct(s.usd ? share : null)})`;
+
+      const card = (label: string, value: string, sub: string, accent = 't-ink') =>
+        `<div class="t-card rounded-2xl p-4"><p class="t-mut text-xs">${label}</p><p class="mt-1.5 text-2xl font-semibold tabular-nums ${accent}">${value}</p><p class="t-faint mt-1 text-xs">${sub}</p></div>`;
+      $('kpis').innerHTML = [
+        card('Cost per successful repair', fmtUsd(s.costPerRepair), 'all spend / repairs', 't-accent'),
+        card('Repaired', fmtInt(s.repaired), `${fmtInt(s.merged)} merged`, 't-good'),
+        card('Success rate', fmtPct(s.successRate), `of ${fmtInt(s.decided)} decided runs`),
+        card('Repositories', String(s.repos), 'registered'),
+        card('Agent runs', fmtInt(s.agentRuns), `${fmtInt(s.workflowRuns)} workflow runs, ${fmtInt(s.skipped)} skipped`),
+        card('Failed', fmtInt(s.failed), 'no working fix', 't-bad'),
+        card('Escalations', fmtInt(s.escalated), 'need a human', 't-warn'),
+        card('Tokens in / out', `${fmtTokens(s.inputTokens)} / ${fmtTokens(s.outputTokens)}`, `${fmtInt(s.requests)} model requests`),
+      ].join('');
+
+      // The hero card is dark in both themes, so its chart keeps the dark look.
+      hero({
+        grid: { left: 8, right: 8, top: 6, bottom: 0 },
+        tooltip: { ...tooltipStyle(DARK), trigger: 'axis', valueFormatter: (v: number) => fmtUsd(v) },
+        xAxis: { type: 'category', data: days.map((d) => d.date.slice(5)), show: false, boundaryGap: false },
+        yAxis: { type: 'value', show: false },
+        series: [{ name: 'Cumulative cost', type: 'line', showSymbol: false, smooth: true, lineStyle: { width: 2.5, color: '#a5b4fc' }, areaStyle: { color: grad('#818cf8', 0.45) }, data: days.map((d) => +d.cumulativeUsd.toFixed(2)) }],
+      });
+
+      cum({
+        grid: { left: 48, right: 12, top: 10, bottom: 24 }, tooltip: tip,
+        xAxis: { ...dateAxis, boundaryGap: false }, yAxis: moneyAxis,
+        series: [{ name: 'Cumulative cost', type: 'line', showSymbol: false, lineStyle: { width: 2.5, color: C.blue }, itemStyle: { color: C.blue }, areaStyle: { color: grad(C.blue, isLight() ? 0.12 : 0.3) }, data: days.map((d) => +d.cumulativeUsd.toFixed(2)) }],
+      });
+
+      daily({
+        grid: { left: 48, right: 12, top: 30, bottom: 24 }, tooltip: tip,
+        legend: { top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 10, textStyle: { color: T.text, fontSize: 12 } },
+        xAxis: dateAxis, yAxis: moneyAxis,
+        series: [
+          { name: 'Successful repairs', type: 'bar', stack: 'c', itemStyle: { color: C.blue }, barMaxWidth: 14, data: days.map((d) => +d.usdRepaired.toFixed(2)) },
+          { name: 'Everything else', type: 'bar', stack: 'c', itemStyle: { color: C.orange, borderRadius: [3, 3, 0, 0] }, barMaxWidth: 14, data: days.map((d) => +d.usdOther.toFixed(2)) },
+        ],
+      });
+
+      eff({
+        grid: { left: 48, right: 12, top: 10, bottom: 24 },
+        tooltip: { ...tip, valueFormatter: (v: number | null) => (v === null ? 'no repair in window' : fmtUsd(v)) },
+        xAxis: { ...dateAxis, boundaryGap: false }, yAxis: moneyAxis,
+        series: [{ name: 'Cost per successful repair', type: 'line', showSymbol: false, connectNulls: true, lineStyle: { width: 2.5, color: C.line2 }, itemStyle: { color: C.line2 }, data: days.map((d) => (d.costPerRepair7d === null ? null : +d.costPerRepair7d.toFixed(2))) }],
+      });
+
+      $('tokens-sub').textContent = `Including cached tokens. ${fmtTokens(s.outputTokens)} output tokens in the same range`;
+      tokens({
+        grid: { left: 48, right: 12, top: 10, bottom: 24 },
+        tooltip: { ...tip, valueFormatter: (v: number) => fmtTokens(v) },
+        xAxis: dateAxis,
+        yAxis: { type: 'value', ...ax, axisLabel: { color: T.muted, fontSize: 11, formatter: (v: number) => fmtTokens(v) } },
+        series: [{ name: 'Input tokens', type: 'bar', barMaxWidth: 14, itemStyle: { color: C.blue, borderRadius: [3, 3, 0, 0] }, data: days.map((d) => d.inputTokens) }],
+      });
+
+      const repos = byRepo(ds, runs, filter, now).sort((a, b) => b.usd - a.usd);
+      const top = repos.slice().reverse();
+      repoChart({
+        grid: { left: 150, right: 56, top: 6, bottom: 22 },
+        tooltip: { ...tooltipStyle(T), trigger: 'axis', axisPointer: { type: 'shadow' }, valueFormatter: (v: number) => fmtUsd(v) },
+        xAxis: moneyAxis,
+        yAxis: { type: 'category', data: top.map((r) => shortRepo(r.name)), ...ax, axisLabel: { color: T.text, fontSize: 12 } },
+        series: [{ type: 'bar', barMaxWidth: 18, itemStyle: { color: C.blue, borderRadius: [0, 3, 3, 0] }, label: { show: true, position: 'right', color: T.text, fontSize: 11, formatter: (p: { value: number }) => fmtUsd(p.value) }, data: top.map((r) => +r.usd.toFixed(2)) }],
+      });
+
+      const models = byModel(runs);
+      const maxUsd = Math.max(0.01, ...models.map((m) => m.usd));
+      $('models').innerHTML = models.map((m, i) => `
+        <div><div class="flex items-baseline justify-between text-sm"><span class="t-ink flex items-center gap-2 font-medium"><span class="h-2.5 w-2.5 rounded-sm" style="background:${MODEL_COLOR[i % MODEL_COLOR.length]}"></span>${esc(m.label)}</span><span class="tabular-nums">${fmtUsd(m.usd)}</span></div>
+        <div class="t-track mt-1.5 h-2 rounded-full"><div class="h-2 rounded-full" style="width:${(m.usd / maxUsd) * 100}%;background:${MODEL_COLOR[i % MODEL_COLOR.length]}"></div></div>
+        <p class="t-faint mt-1.5 text-xs">${fmtInt(m.runs)} runs, ${fmtInt(m.repaired)} repairs, ${m.costPerRepair === null ? 'n/a' : fmtUsd(m.costPerRepair)} per repair, ${fmtTokens(m.inputTokens)} tokens in</p>
+        <p class="t-faint mt-1 text-xs">gh-aw estimated ${fmtUsd(m.usdGhAw)} for these runs${m.listPriced < m.runs ? ` · ${fmtInt(m.runs - m.listPriced)} not priced from tokens` : ''}</p>
+        ${ds.modelPricing[m.model] ? `<p class="t-faint mt-1 text-xs">List price per million tokens: ${fmtUsd(ds.modelPricing[m.model]!.input)} in, ${fmtUsd(ds.modelPricing[m.model]!.output)} out, ${fmtUsd(ds.modelPricing[m.model]!.cacheRead, 3)} cache read${ds.modelPricing[m.model]!.cacheWrite !== undefined ? `, ${fmtUsd(ds.modelPricing[m.model]!.cacheWrite!)} cache write` : ''}</p>` : ''}
+        ${ds.modelNotes[m.model] ? `<p class="t-warn mt-1.5 text-xs">Note: ${esc(ds.modelNotes[m.model]!)}</p>` : ''}</div>`).join('') || '<p class="t-faint text-sm">No model data in this range.</p>';
+
+      const H = health();
+      const maxRepoUsd = Math.max(0.01, ...repos.map((r) => r.usd));
+      $('repos').innerHTML = repos.map((r) => `
+        <article class="t-card t-repo min-w-0 rounded-2xl p-5" style="--g:${H[r.health]}">
+          <div class="flex items-center gap-4">
+            <div class="t-ink">${ring(r.successRate, H[r.health], 'var(--card-solid)', 'var(--track)', 58)}</div>
+            <div class="min-w-0">
+              <a class="t-ink t-hover-link block truncate font-medium" href="${ghUrl(r.name, '')}" target="_blank" rel="noopener">${esc(shortRepo(r.name))}</a>
+              <p class="t-faint truncate text-xs">${[r.version, r.stack].filter(Boolean).map((x) => esc(x!)).join(' · ') || 'renovate-repair'} · ${r.agentRuns} runs · ${r.repaired} repaired</p>
+            </div>
+          </div>
+          <div class="mt-4 flex items-baseline justify-between"><span class="t-ink text-xl font-semibold tabular-nums">${fmtUsd(r.usd)}</span><span class="t-mut text-xs">${fmtUsd(r.costPerRepair)} per repair</span></div>
+          <div class="t-track mt-2 flex h-1.5 overflow-hidden rounded-full" title="successful vs. other spend, relative to the most expensive repository"><div style="width:${(r.usdRepaired / maxRepoUsd) * 100}%;background:${C.blue}"></div><div style="width:${(r.usdOther / maxRepoUsd) * 100}%;background:${C.orange}"></div></div>
+          <p class="t-faint mt-2 text-[11px]">${fmtUsd(r.usdOther)} went into runs without a repair${r.status === 'partial' || r.status === 'failed' ? ' · <span class="t-warn">data incomplete</span>' : ''}</p>
+        </article>`).join('');
+
+      $('runs').innerHTML = agent.slice(0, 15).map((r) => {
+        const outcome = r.outcome ?? 'unknown';
+        const attempt = attempts.get(`${r.repo}#${r.runId}#${r.attempt}`);
+        return `<tr class="t-row"><td class="t-faint whitespace-nowrap px-5 py-2.5">${fmtDateTime(Date.parse(r.createdAt)).slice(0, 16)}</td>
+          <td class="px-3"><a class="t-hover-link" href="${ghUrl(r.repo, '')}" target="_blank" rel="noopener">${esc(shortRepo(r.repo))}</a></td>
+          <td class="px-3"><span class="rounded-full px-2 py-0.5 text-xs font-medium ${badge[outcome]}" ${r.failReason ? `title="${esc(r.failReason.replace('_', ' '))}"` : ''}>${OUTCOME_LABEL[outcome]}</span></td>
+          <td class="px-3">${r.pr ? `<a class="t-hover-link" href="${ghUrl(r.repo, `/pull/${r.pr.number}`)}" target="_blank" rel="noopener">#${r.pr.number}</a> <span class="t-faint text-xs">${esc((r.pr.title ?? '').replace('Update dependency ', ''))}${attempt && attempt > 1 ? ` · attempt ${attempt}` : ''}${r.pr.state === 'merged' ? ' · merged' : ''}</span>` : '<span class="t-faint text-xs">n/a</span>'}</td>
+          <td class="t-faint px-3 text-xs">${esc(modelLabel(r.model))}</td>
+          <td class="t-faint px-3 text-right tabular-nums">${inputTotal(r) === null ? 'n/a' : `${fmtTokens(inputTotal(r)!)} / ${fmtTokens(r.outputTokens ?? 0)}`}</td>
+          <td class="px-3 text-right tabular-nums" title="${costBasisOf(r) === 'list' ? 'List price from the token counts' : costBasisOf(r) === 'estimate' ? 'No list price for this run, this is the gh-aw estimate' : 'No cost known'}. gh-aw estimate: ${fmtUsd(estimatedUsd(r))}">${costUsd(r) === null ? 'n/a' : `${costBasisOf(r) === 'estimate' ? '~' : ''}${fmtUsd(costUsd(r))}`}</td>
+          <td class="px-5 text-right"><a class="t-link hover:underline" href="${ghUrl(r.repo, `/actions/runs/${r.runId}`)}" target="_blank" rel="noopener">#${String(r.runId).slice(-6)}</a></td></tr>`;
+      }).join('') || '<tr><td colspan="8" class="t-faint px-5 py-6 text-center text-sm">No agent executions in this range.</td></tr>';
+
+      const noTelemetry = agent.filter((r) => r.kind === 'agent' && !r.telemetry).length;
+      const d = ds.discovery;
+      $('quality').innerHTML = [
+        `Cost is known for ${fmtPct(s.costCoverage)} of the finished agent runs in this range. Missing values are unknown, not zero, and are left out of the sums.`,
+        `Costs are calculated from the token counts of each run at the Requesty list price of its model. That is not an invoice. ${fmtInt(s.listPriced)} of the finished agent runs are priced that way${s.estimated ? `, ${fmtInt(s.estimated)} fall back to gh-aw's own estimate (marked with ~ in the table) because no list price or token count is available` : ''}.`,
+        `gh-aw's estimate covers the agent job only, without the threat detection job, and prices models without a catalog entry with a median of other backends. It is shown next to the list price for comparison.`,
+        ...Object.entries(ds.modelPricing).filter(([model]) => byModel(runs).some((m) => m.model === model) && ds.modelPricing[model]!.note).map(([model, p]) => `${modelLabel(model)}: ${p.note}`),
+        s.unknown || noTelemetry ? `${fmtInt(noTelemetry)} agent runs have no gh-aw telemetry (for example expired artifacts) and ${fmtInt(s.unknown)} of them have an unknown outcome.` : '',
+        s.pending ? `${fmtInt(s.pending)} repairs were pushed but the CI result is not known yet. They count as repaired once the CI run is green.` : '',
+        d ? `${fmtInt(ds.repositories.length)} repositories are registered and approved for this dashboard${d.notConfigured ? `, ${fmtInt(d.notConfigured)} more have the GitHub App installed without renovate-repair` : ''}${d.unapproved ? `, ${fmtInt(d.unapproved)} public ones are not approved yet` : ''}.` : '',
+      ].filter(Boolean).map((t) => `<p>${esc(t)}</p>`).join('');
+    });
+
+    // Theme switch: remember the choice, repaint the charts in the new palette.
+    const syncButtons = () => document.querySelectorAll<HTMLElement>('[data-theme-btn]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.themeBtn === document.documentElement.dataset.theme)));
+    document.addEventListener('click', (e) => {
+      const b = (e.target as HTMLElement).closest<HTMLElement>('[data-theme-btn]');
+      if (!b) return;
+      document.documentElement.dataset.theme = b.dataset.themeBtn!;
+      localStorage.setItem('rr-theme', b.dataset.themeBtn!);
+      syncButtons();
+      dash.update();
+    });
+    syncButtons();
+  } else {
+    document.querySelectorAll<HTMLElement>('[data-theme-btn]').forEach((b) => {
+      b.setAttribute('aria-pressed', String(b.dataset.themeBtn === document.documentElement.dataset.theme));
+      b.addEventListener('click', () => {
+        document.documentElement.dataset.theme = b.dataset.themeBtn!;
+        localStorage.setItem('rr-theme', b.dataset.themeBtn!);
+        document.querySelectorAll<HTMLElement>('[data-theme-btn]').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+      });
+    });
+  }
+</script>

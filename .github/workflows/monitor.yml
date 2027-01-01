@@ -1,0 +1,226 @@
+name: monitor
+
+# Collects the run history of all repositories that use renovate-repair and builds the dashboard.
+# It is independent of the repair workflow and of ci.yml. See docs/monitoring.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      backfill_days:
+        description: "Collect this many days back instead of only new runs (leave empty for the normal incremental run)"
+        required: false
+        default: ""
+      deploy:
+        description: "Publish the built dashboard to GitHub Pages"
+        type: boolean
+        default: false
+  # The schedule stays off until the configuration and the public data are approved.
+  # schedule:
+  #   - cron: "17 */6 * * *"
+  push:
+    paths:
+      - "dashboard/**"
+      - ".github/workflows/monitor.yml"
+
+# One data run at a time, so two runs never write the history at once.
+concurrency:
+  group: monitor
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  DATA_BRANCH: monitor-data
+
+jobs:
+  # Tests, type check and a build without data. Runs on every change of the dashboard.
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: dashboard/.node-version
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run check
+      - run: npm run build
+
+  # Reads GitHub only. The token is a narrowed installation token of the renovate-repair App.
+  collect:
+    if: github.event_name != 'push'
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for the data branch
+        id: data
+        working-directory: .
+        run: |
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out the history
+        if: steps.data.outputs.exists == 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.DATA_BRANCH }}
+          path: dashboard/data
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: dashboard/.node-version
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+
+      - name: Install gh-aw
+        run: gh extension install github/gh-aw --pin v1.4.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+      # Read-only on purpose: the collector never writes to a consumer repository.
+      - name: Create a read-only installation token
+        id: app
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: Iv23li50gy9aPrpDllkM
+          private-key: ${{ secrets.GHAPP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          permission-actions: read
+          permission-contents: read
+          permission-pull-requests: read
+
+      - name: Discover repositories
+        run: npm run discover
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+
+      - name: Collect runs
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BACKFILL_DAYS: ${{ inputs.backfill_days }}
+        run: |
+          args=()
+          if [ -n "$BACKFILL_DAYS" ]; then
+            [[ "$BACKFILL_DAYS" =~ ^[0-9]+$ ]] || { echo "backfill_days must be a number" >&2; exit 1; }
+            args+=(--backfill-days "$BACKFILL_DAYS")
+          fi
+          npm run collect -- "${args[@]}"
+
+      - name: Aggregate the public dataset
+        run: npm run aggregate
+
+      - name: Summary
+        run: |
+          {
+            echo "### Monitor collection"
+            jq -r '.repositories[] | "- \(.name): \(.status), \(.runs) new or updated, \(.refreshed) refreshed" + (if .note then " (\(.note))" else "" end)' data/collection-report.json
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: monitor-data
+          if-no-files-found: error
+          path: |
+            dashboard/data/runs
+            dashboard/data/repositories.json
+            dashboard/data/collection-report.json
+            dashboard/src/data/dashboard.json
+
+  # The only job that may write to this repository: it commits the history to the data branch.
+  persist:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: monitor-data
+          path: ${{ runner.temp }}/monitor-data
+      - name: Commit the history to the data branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git ls-remote --exit-code --heads origin "$DATA_BRANCH" >/dev/null 2>&1; then
+            git fetch --depth=1 origin "$DATA_BRANCH"
+            git checkout -B "$DATA_BRANCH" FETCH_HEAD
+          else
+            git checkout --orphan "$DATA_BRANCH"
+            git rm -rf . >/dev/null
+          fi
+          rm -rf runs repositories.json collection-report.json
+          cp -r "$RUNNER_TEMP/monitor-data/data/." .
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No changes in the history."
+          else
+            git commit -m "Update monitor data"
+            git push origin "$DATA_BRANCH"
+          fi
+
+  build:
+    needs: collect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: dashboard
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: dashboard/.node-version
+          cache: npm
+          cache-dependency-path: dashboard/package-lock.json
+      - run: npm ci
+      - uses: actions/download-artifact@v8
+        with:
+          name: monitor-data
+          path: ${{ runner.temp }}/monitor-data
+      # Only the aggregated, sanitized dataset goes into the site. The raw history stays out.
+      - name: Use the public dataset
+        working-directory: .
+        run: |
+          mkdir -p dashboard/src/data
+          cp "$RUNNER_TEMP/monitor-data/src/data/dashboard.json" dashboard/src/data/dashboard.json
+      - run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dashboard/dist
+
+  # Publishing is a separate, explicit decision: run the workflow with deploy = true.
+  deploy:
+    if: ${{ inputs.deploy }}
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

@@ -1,0 +1,30 @@
+{
+  "name": "renovate-repair-dashboard",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build",
+    "preview": "astro preview",
+    "check": "astro check",
+    "discover": "node scripts/discover-repositories.ts",
+    "collect": "node scripts/collect-runs.ts",
+    "aggregate": "node scripts/aggregate-metrics.ts",
+    "data": "npm run discover && npm run collect && npm run aggregate",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.5.8",
+    "echarts": "^6.1.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^6.0.3"
+  },
+  "devDependencies": {
+    "@types/node": "^24.19.5"
+  }
+}

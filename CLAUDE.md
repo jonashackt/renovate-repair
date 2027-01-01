@@ -21,3 +21,13 @@ Language, commit and push habits are in the owner's global `~/.claude/CLAUDE.md`
 - Pushes with `GITHUB_TOKEN` start no workflow runs. The GitHub App token (`renovate-repair`, client id is public: `Iv23li50gy9aPrpDllkM`, secret `GHAPP_PRIVATE_KEY` per repo) does. The App needs `Contents`, `Pull requests`, `Issues` (write) and `Actions`, `Checks` (read).
 - A skipped reviewer run (green build) still takes the concurrency group and cancels the running agent run. Keep the triggering run's `conclusion` in the concurrency key.
 - Personal accounts have no account-wide Actions secrets, so `ANTHROPIC_API_KEY` and `GHAPP_PRIVATE_KEY` are set per repo.
+
+## Monitoring dashboard
+
+`dashboard/` is an independent add-on (Astro site plus collector scripts, see `docs/monitoring.md`). It only reads GitHub: do not couple it to `shared/`, the skill or the repair workflow, and keep `.github/workflows/monitor.yml` separate from `ci.yml`.
+
+- Work in `dashboard/`: `npm test`, `npm run check`, `npm run data` (real GitHub, needs `gh` and the gh-aw extension), `npm run dev`. Pure logic lives in `dashboard/lib/` and is unit tested, the scripts take a `Gh` object so tests use a fake.
+- `approved` in `dashboard/config/monitor.json` is the owner's public release of repository names. Never add a repository to it on your own, and never write names of private or unapproved repositories into a data file or a log. Data files are public (data branch, Pages).
+- Generated data (`dashboard/data/`, `dashboard/src/data/`) is git-ignored, do not hand-edit it. The schedule in `monitor.yml` and the Pages deployment stay off until the owner says so.
+- gh-aw facts that bit us: `gh aw logs --json` cuts off at 10 runs without `-c` and needs `-v` for model and tokens, it has no skipped or cancelled runs (use the Actions API), `gh aw outcomes` does not exist in v1.4.8, and every AIC is an estimate of the agent job only (no threat detection, median price for unknown models). That is why the main cost figure is tokens times the Requesty list price (`modelPricing` in the config, applied when the dataset is built), with the AIC estimate as a labelled fallback.
+

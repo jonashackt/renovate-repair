@@ -6,9 +6,9 @@
   "customManagers": [
     {
       "customType": "regex",
-      "description": "The gh-aw extension is installed by 'gh extension install github/gh-aw --pin <tag>' in ci.yml. Renovate has no manager for gh extensions, so read the tag with a regex.",
+      "description": "The gh-aw extension is installed by 'gh extension install github/gh-aw --pin <tag>' in ci.yml and monitor.yml. Renovate has no manager for gh extensions, so read the tag with a regex.",
       "managerFilePatterns": [
-        "/^\\.github/workflows/ci\\.yml$/"
+        "/^\\.github/workflows/(ci|monitor)\\.yml$/"
       ],
       "matchStrings": [
         "gh extension install github/gh-aw --pin (?<currentValue>v[0-9][^\\s]*)"

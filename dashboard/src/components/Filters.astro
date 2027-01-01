@@ -1,0 +1,29 @@
+---
+import { shortRepo } from '../../lib/format.ts';
+
+interface Props {
+  repos: string[];
+}
+const { repos } = Astro.props;
+
+// Full class strings must appear literally so Tailwind picks them up.
+const group = 'inline-flex rounded-xl border border-(color:--line) bg-(--seg) p-0.5';
+const btn = 'rounded-[10px] px-3.5 py-1.5 text-sm text-(color:--muted) transition hover:text-(color:--ink) aria-pressed:bg-(--sel-bg) aria-pressed:text-(color:--sel-ink) aria-pressed:shadow-[inset_0_0_0_1px_var(--sel-line)]';
+const chip = 'rounded-full border border-(color:--line) bg-(--card) px-3 py-1 text-xs text-(color:--muted) transition hover:border-(color:--muted) hover:text-(color:--ink) aria-pressed:border-(color:--sel-line) aria-pressed:bg-(--sel-chip) aria-pressed:text-(color:--sel-ink)';
+const label = 'text-xs font-medium uppercase tracking-[0.16em] text-(color:--faint)';
+const ranges = [['7', '7d'], ['30', '30d'], ['90', '90d'], ['all', 'All']];
+---
+
+<div class="flex flex-wrap items-center gap-x-5 gap-y-2">
+  <div class="flex items-center gap-2" role="group" aria-label="Time range">
+    <span class={label}>Range</span>
+    <div class={group}>
+      {ranges.map(([value, text]) => <button type="button" data-range={value} class={btn}>{text}</button>)}
+    </div>
+  </div>
+  <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Repository filter">
+    <span class={label + ' mr-1'}>Repos</span>
+    <button type="button" data-repo-all class={chip}>All ({repos.length})</button>
+    {repos.map((r) => <button type="button" data-repo={r} class={chip}>{shortRepo(r)}</button>)}
+  </div>
+</div>

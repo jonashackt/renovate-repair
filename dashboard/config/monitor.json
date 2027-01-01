@@ -1,0 +1,46 @@
+{
+  "workflow": "renovate-repair",
+  "lockFile": ".github/workflows/renovate-repair.lock.yml",
+  "defaultCiWorkflow": "ci",
+  "sources": [
+    "installation",
+    "search"
+  ],
+  "searchOwners": [
+    "jonashackt"
+  ],
+  "exclude": [],
+  "approved": [
+    "jonashackt/microservice-api-spring-boot",
+    "jonashackt/microservice-ui-nuxt-js",
+    "jonashackt/restexamples",
+    "jonashackt/spring-boot-buildpack",
+    "jonashackt/spring-boot-openapi-kong",
+    "jonashackt/spring-boot-rest-clientcertificate",
+    "jonashackt/spring-boot-rest-clientcertificates-docker-compose",
+    "jonashackt/spring-rabbitmq-messaging-microservices",
+    "jonashackt/spring-reactive-redis-messaging"
+  ],
+  "overrides": {},
+  "modelNotes": {},
+  "backfillDays": 90,
+  "overlapDays": 2,
+  "refreshDays": 30,
+  "publishDays": 365,
+  "rateLimitReserve": 300,
+  "modelPricing": {
+    "vertex/claude-sonnet-5@eu": {
+      "input": 2.2,
+      "output": 11,
+      "cacheRead": 0.11,
+      "cacheWrite": 2.75,
+      "note": "Requesty list price (EU). Requesty does not list a cache-write price, it is assumed to be 1.25 x the input price."
+    },
+    "tensorx/qwen4-35b-a3b": {
+      "input": 0.06,
+      "output": 0.36,
+      "cacheRead": 0.003,
+      "note": "Requesty list price (EU). Cache writes are not priced, runs with cache-write tokens fall back to the gh-aw estimate."
+    }
+  }
+}

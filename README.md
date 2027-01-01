@@ -242,10 +242,13 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 | `docs/github-app.md` | how to register the `renovate-repair` GitHub App, handle its private key and use it for many repos |
 | `docs/cost-reduction.md` | what a run costs, where the cost goes and the steps taken to bring it down, with the measured numbers |
 | `docs/rollout-plan.md` | decisions, verified facts, tasks and open points |
+| `dashboard/` | the monitoring dashboard: collector scripts, data model, Astro site |
+| `.github/workflows/monitor.yml` | collects the run history of all repositories and builds the dashboard (manual, schedule still off) |
+| `docs/monitoring.md` | how the dashboard collects its data, the metric definitions, security and setup |
 
 ## Tests
 
-`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports; `@v0.1` resolution is verified in the consumers (compile and runtime).
+`test/compile.sh` compiles the fixture `test/consumer-npm/` against the shared file and the skill in this checkout and greps the lock file for the parts that must survive (allowlists, `required-author`, App token, parameters). The `ci` workflow runs it on every push. It only covers local imports; `@v0.1` resolution is verified in the consumers (compile and runtime). The dashboard has its own tests (`cd dashboard && npm test`), see [docs/monitoring.md](docs/monitoring.md).
 
 ## Keeping a repo up to date
 
@@ -298,6 +301,16 @@ gh aw sessions download <run-id> -o session.jsonl
 ```
 
 Outside the repository add `--repo <owner>/<repo>`. The `sessions` command is currently experimental, see the [gh-aw CLI documentation](https://github.github.com/gh-aw/setup/cli/) for details.
+
+## Monitor all repositories
+
+A dashboard shows, across every repository that runs renovate-repair, how often the agent ran, what it repaired, where it escalated, and what it costs. It reads GitHub and the gh-aw telemetry with a plain collector (no agent, no database) and builds a static Astro site for GitHub Pages. A repair only counts when the fix was pushed **and** the CI run after it is green, a merge is tracked separately, and a missing cost is shown as unknown, not as zero. Costs are token counts at the Requesty list price of each model, with gh-aw's own estimate shown next to it.
+
+```bash
+cd dashboard && npm ci && npm run data && npm run dev
+```
+
+Publishing is a separate decision: repositories are only shown if they are public and listed in `dashboard/config/monitor.json`, and the workflow `monitor.yml` has no schedule and no deployment until you turn them on. Architecture, metric definitions, security and the setup steps are in [docs/monitoring.md](docs/monitoring.md).
 
 ## Why a separate repo and not a copy per repo
 

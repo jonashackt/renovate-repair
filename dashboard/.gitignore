@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.astro/
+# local pipeline output: on CI the history lives on the monitor-data branch, the site data is generated
+data/
+src/data/
