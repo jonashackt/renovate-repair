@@ -98,4 +98,13 @@ check 'a Nuxt application'          'app_description of the frozen thin workflow
 check 'GH_AW_MAX_AI_CREDITS: "300"' 'max-ai-credits default of the import, the frozen thin workflow sets none'
 check 'ANTHROPIC_MODEL: tensorx/qwen4-35b-a3b' 'the import sets the model for a thin workflow that names none'
 
+# The Renovate preset is evaluated by Mend Renovate with RE2: no lookahead, lookbehind or
+# backreference in a matchString, otherwise Renovate stops all pull requests of the consumer
+# ("Action Required: Fix Renovate Configuration"). A local Renovate run falls back to the JS
+# regex engine and would not notice.
+if grep -nE '"(matchStrings|matchStringsStrategy)"' -A3 renovate/consumer.json | grep -E '\(\?(=|!|<=|<!)|\\[1-9]'; then
+  echo "renovate/consumer.json uses a regex feature RE2 does not support" >&2; exit 1
+fi
+python3 -c "import json; json.load(open('renovate/consumer.json'))"
+
 echo "compile check ok"

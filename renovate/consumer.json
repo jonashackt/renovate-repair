@@ -7,7 +7,7 @@
       "description": "Skill and import reference in the thin workflow, both on the alias of a release line (vX.Y)",
       "managerFilePatterns": ["/^\\.github/workflows/renovate-repair\\.md$/"],
       "matchStrings": [
-        "jonashackt/renovate-repair/(?:shared|skills)/[^@\\s]+@(?<currentValue>v\\d+\\.\\d+)(?=\\s|$)"
+        "jonashackt/renovate-repair/(?:shared|skills)/[^@\\s]+@(?<currentValue>v\\d+\\.\\d+)(?:\\s|$)"
       ],
       "depNameTemplate": "jonashackt/renovate-repair",
       "datasourceTemplate": "github-tags",
