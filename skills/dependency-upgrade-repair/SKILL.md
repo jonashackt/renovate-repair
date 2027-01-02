@@ -47,6 +47,8 @@ You cannot change `.github/`: gh-aw protects it so that the agent cannot alter t
 
 Escalate when the cause is unclear after reading the log and the release notes, after 2 attempts, when the fix would touch `.github/`, or when the update is a migration that the policy does not allow. Do not guess. Leave a review comment on the most relevant diff line (usually the bumped line in the manifest) with the exact failing command or error and what you already tried. A human reads this instead of the full log, so make it specific enough to act on.
 
+**Post the comment with the safe-output tool, not through the shell.** The tools `create_pull_request_review_comment` and `push_to_pull_request_branch` are available as tools of their own (`mcp__safeoutputs__...`), call them directly. Do not run `safeoutputs create_pull_request_review_comment '...'` in Bash: a long command with many backticks in it was denied twice in `spring-boot-vuejs` (run `53238771916`), the escalation comment was lost and the run ended as `report_incomplete`. If you must use the shell form, keep the body short and free of backticks and heredocs.
+
 ## Scope
 
 - You never merge. Renovate merges every green update itself.

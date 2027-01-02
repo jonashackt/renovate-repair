@@ -31,6 +31,8 @@ Renovate opens a PR on renovate/**  →  the repo's CI workflow turns red
   →  the push starts CI again  →  green  →  Renovate ignores the bot as author and automerges
 ```
 
+**Only builds that turn red after the onboarding wake the agent.** The agent starts when a CI run *finishes red* on a `renovate/**` branch. Renovate pull requests that were already open and red when you onboarded keep their old CI result and get no new run, so nothing happens to them until their branch moves (with `rebaseWhen: conflicted` Renovate only touches a branch on a conflict). Rebase those once: tick the rebase box of a single pull request, or `Click on this checkbox to rebase all open PRs at once` in the Dependency Dashboard issue. Each rebased red pull request starts one agent run, so do a few at a time. "Check this box to trigger a request for Renovate to run again on this repository" is something else: it only starts a Renovate run early and does not rebase your open pull requests. Pull requests that Renovate opens after the onboarding need none of this.
+
 Guardrails:
 - The agent never merges. It only pushes to PRs authored by `app/renovate` (`required-author`).
 - It never deletes, disables or weakens tests. At most 2 repair attempts per PR, counted over the bot's own earlier comments. Commits don't work for this: when the branch conflicts, Renovate rebases it and the agent's fix commits disappear, which sent the agent into a loop of paid runs. An earlier escalation comment makes later runs a no-op.
@@ -202,7 +204,7 @@ It reads the pinned skill from `.github/aw/actions-lock.json`, so it only shows 
 
 ## What it costs
 
-A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 39 AIC for the threat detection. How we measured it and bring it down step by step is written up in [docs/cost-reduction.md](docs/cost-reduction.md). So far:
+With the default model (Qwen 4 35B-A3B) the agent part of a run cost 4.78 to 81.78 AI credits in the runs we measured (1 AIC is 1 cent): a one-line test fix 4.78, an escalation 11.24, a Testcontainers 2 migration 8.65 plus 17.83 over two attempts, a Spring Boot 4 migration 81.78. The threat detection on Sonnet adds 17 to 30 AIC per run that pushes (three calls, about 50k cache-write tokens each), counted with the list price. With Sonnet as the agent a run cost 45 to 365 AIC before. How we measured it and bring it down step by step is written up in [docs/cost-reduction.md](docs/cost-reduction.md). So far:
 
 | Step | What | Status |
 |---|---|---|
@@ -210,7 +212,7 @@ A run costs roughly 45 to 365 AI credits (1 AIC is 1 cent), plus a fixed 33 to 3
 | 2 | Cap the credits per run | planned |
 | 3 | Prompt hygiene: shorter command output | planned |
 | 4 | Gather context before the agent starts | planned |
-| 5 | Try a cheaper model for agent and detection | planned |
+| 5 | Try a cheaper model for agent and detection | agent: done, Qwen is the default since v0.2. Detection stays on Sonnet (Qwen not tried) |
 
 ## Key and limit: rotate one key, or raise the limit
 
@@ -260,7 +262,7 @@ A weekly workflow does this in each consumer: copy [`templates/update-renovate-r
 
 ## What to expect
 
-- A run costs roughly 40 to 360 AIC and takes 5 to 15 minutes. Fixes that need a major framework bump (a Nuxt major) are on the expensive end.
+- A run costs roughly 5 to 80 AIC for the agent with Qwen (see "What it costs") plus the detection, and takes 5 to 20 minutes. Fixes that need a major framework bump are on the expensive end.
 - A fix the agent can't make ends as an inline review comment on the manifest line, for example when a package has no compatible release yet. The PR stays red and waits for you.
 - If a run reports `report_incomplete`, gh-aw opens an issue `[aw] renovate-repair: reported incomplete result`. That is a signal, not noise: the agent stopped on purpose instead of guessing.
 
