@@ -6,7 +6,7 @@
       "stack": "maven,npm",
       "ciWorkflow": "build-publish",
       "firstRunAt": "2026-12-16T09:26:07.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -16,7 +16,7 @@
       "stack": "npm",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-11T15:34:16.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -26,7 +26,7 @@
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-23T10:51:08.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -36,7 +36,7 @@
       "stack": "maven",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-23T10:31:56.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -46,7 +46,7 @@
       "stack": "maven",
       "ciWorkflow": "ci",
       "firstRunAt": "2026-12-17T12:38:02.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -56,7 +56,7 @@
       "stack": "maven",
       "ciWorkflow": "github",
       "firstRunAt": "2026-12-31T14:51:12.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -66,7 +66,7 @@
       "stack": "maven",
       "ciWorkflow": "github",
       "firstRunAt": "2027-01-01T12:53:00.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -76,7 +76,7 @@
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-17T10:53:30.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     },
@@ -86,7 +86,7 @@
       "stack": "maven",
       "ciWorkflow": "build",
       "firstRunAt": "2026-12-23T15:10:11.000Z",
-      "lastCollectedAt": "2027-01-02T05:59:54.325Z",
+      "lastCollectedAt": "2027-01-02T09:48:16.978Z",
       "status": "ok",
       "note": null
     }
